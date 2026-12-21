@@ -1,0 +1,63 @@
+<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width, initial-scale=1"><title>Radken Quant</title>
+<style>body{max-width:920px;margin:5% auto;padding:16px;background:#09161d;color:#ebf4fa;font:16px system-ui}b,small{color:#58e8be}section{background:#11252f;border:1px solid #24404a;border-radius:16px;padding:20px;margin:18px 0;overflow:auto}button{padding:12px;border:0;border-radius:8px;background:#58e8be;font-weight:bold;cursor:pointer}button+button{background:#ffa698}table{width:100%;text-align:right;font:15px monospace}td,th{padding:10px;white-space:nowrap}td:first-child,th:first-child{text-align:left}p,footer{color:#acc2cb;line-height:1.6}svg{width:100%;height:110px}h1{letter-spacing:-1px}</style>
+<small>RQ &nbsp; / &nbsp; OFFLINE SIMULATOR</small><h1>Radken Quant</h1>
+<p>Generated prices only · Virtual USD · No broker connection</p>
+<button id=toggle>Pause</button> <button id=stop>Close all & halt</button>
+<section><b id=status></b><h2 id=balance></h2><svg viewBox="0 0 800 110" preserveAspectRatio="none"><polyline id=line fill="none" stroke="#58e8be" stroke-width="3"/></svg><p id=stats></p></section>
+<section><table><thead><tr><th>Market</th><th>Price</th><th>Entry</th><th>Stop</th><th>Open P/L</th></tr></thead><tbody id=rows></tbody></table></section>
+<h3>Recent activity</h3><section id=log></section>
+<p>Buys a breakout above the previous 10 ticks. Exits at a 2% stop, 4% target or below the previous five ticks’ average. Each entry uses up to 20% of equity. Five positions maximum. Three consecutive losing exits or a 3% daily equity drop closes everything and locks entries until the next simulated day. Fills use the observed price and can exceed thresholds.</p>
+<p>120 ticks per simulated day. Chart shows up to 240 ticks. Fractional units, no fees or spreads. Runs while open. Reload to reset the $10,000 demo.</p><footer>Aedifica ut Servias · Build to Serve</footer>
+<script>
+const $=id=>document.getElementById(id), money=n=>n.toFixed(2)
+let cash=10000,base=cash,t=0,loss=0,locked=false,paused=false,halt=false,events=[],curve=[cash],count=0
+const markets=['EUR/USD','BTC/USD','Gold','US stock','Synthetic index'].map((name,i)=>({name,p:[1.1,65000,3000,180,1000][i],h:[],q:0,e:0}))
+const equity=()=>markets.reduce((v,m)=>v+m.q*m.p,cash)
+function record(s){events.unshift('#'+t+' · '+s);events.length=Math.min(events.length,10)}
+function sell(m,why){
+ if(!m.q)return
+ let pnl=m.q*(m.p-m.e)
+ cash+=m.q*m.p;m.q=0;count++
+ loss=pnl<0?loss+1:0
+ record(m.name+' · '+why+' · $'+money(pnl))
+}
+function flatten(reason){markets.forEach(m=>sell(m,reason))}
+function tick(){
+ if(paused||halt)return
+ if(t%120===0){base=equity();locked=false;loss=0}
+ t++
+ for(let m of markets){
+ m.h.push(m.p);if(m.h.length>10)m.h.shift()
+ m.p*=1+(Math.random()-.5)*.024
+ }
+ if(equity()<=base*.97)locked=true
+ for(let m of markets){
+ if(locked)break
+ if(m.q){
+ let reason=m.p<=m.e*.98?'Stop':m.p>=m.e*1.04?'Target':m.p<m.h.slice(-5).reduce((a,b)=>a+b)/5?'Trend exit':''
+ if(reason)sell(m,reason)
+ if(loss>=3)locked=true
+ }}
+ if(locked)flatten('Risk lock')
+ else for(let m of markets){
+ if(!m.q&&m.h.length===10&&m.p>Math.max(...m.h)){
+ let size=Math.min(cash,equity()*.2)
+ if(size<1)continue
+ cash-=size;m.e=m.p;m.q=size/m.p;record(m.name+' · Buy $'+money(size))
+ }}
+ curve.push(equity());if(curve.length>240)curve.shift()
+ render()
+}
+function render(){
+ $('status').textContent=(halt?'HALTED':paused?'PAUSED':locked?'RISK LOCK':'AUTO')+' · Day '+Math.max(1,Math.ceil(t/120))+' · Tick '+t
+ $('balance').textContent='$'+money(equity())+' equity'
+ $('stats').textContent='Today $'+money(equity()-base)+' · Cash $'+money(cash)+' · '+count+' closed trades'
+ let low=Math.min(...curve),span=Math.max(...curve)-low||1
+ $('line').setAttribute('points',curve.map((v,i)=>[800*i/Math.max(1,curve.length-1),105-100*(v-low)/span].join(',')).join(' '))
+ $('rows').innerHTML=markets.map(m=>'<tr>'+[m.name,m.p.toFixed(4),m.q?m.e.toFixed(4):'—',m.q?(m.e*.98).toFixed(4):'—',m.q?money(m.q*(m.p-m.e)):'—'].map(x=>'<td>'+x+'</td>').join('')+'</tr>').join('')
+ $('log').innerHTML=events.join('<br>')||'Waiting for a breakout…'
+}
+$('toggle').onclick=()=>{paused=!paused;$('toggle').textContent=paused?'Resume':'Pause';render()}
+$('stop').onclick=()=>{halt=true;flatten('Manual halt');$('toggle').disabled=true;render()}
+render();setInterval(tick,1000)
+</script>
