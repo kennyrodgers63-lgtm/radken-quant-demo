@@ -145,3 +145,50 @@ function evaluateWindow(rows,start,end){
 if(typeof module!=='undefined')Object.assign(module.exports,{hours,portfolio,advance,hourly,adaptive,evaluateWindow})
 
 if(typeof module!=='undefined')module.exports.validate=validate
+const assets6=['BTC','ETH','SOL']
+function start6(){
+ const base=portfolio()
+ for(const a of base)a.cash=a.base=a.peak=10000/3
+ return {base,pick:account(),held:-1,peak:10000,dd:0,last:0,gaps:0,active:0,total:0}
+}
+function mark6(s){
+ const v=s.base.reduce((n,a)=>n+value(a),0)
+ s.peak=Math.max(s.peak,v);s.dd=Math.max(s.dd,1-v/s.peak)
+}
+function rank6(series,i){
+ return series.map((rows,j)=>{
+ const x=indicators(rows,i),p=rows[i][1],r=p/rows[i-24][1]-1,vol=x.atr/p
+ const rising=x.fast>x.slow&&p>x.fast&&r>0
+ const ready=rising&&vol>=.002&&vol<=.03&&x.rsi>=52&&x.rsi<=75&&x.volume>=1.15&&p>x.high
+ return {j,rising,ready,score:r/vol||0}
+ })
+}
+function update6(s,series,i){
+ const t=series[0][i][0]
+ if(i<50||s.last>=t)return
+ if(series.some(rows=>rows[i][0]!==t))throw Error('Unaligned prices')
+ if(s.last&&t-s.last>3600)s.gaps++
+ if(!s.start)s.start=t
+ s.last=t;s.total++
+ s.base.forEach((a,j)=>adaptive(a,series[j],i));mark6(s)
+ const ranks=rank6(series,i),broad=ranks.filter(r=>r.rising).length
+ const best=ranks.filter(r=>r.ready).sort((a,b)=>b.score-a.score)[0]
+ const a=s.pick
+ s.broad=broad
+ if(s.held>=0){
+ adaptive(a,series[s.held],i)
+ if(!a.qty)s.held=-1
+ }else if(broad>=2&&best){
+ adaptive(a,series[best.j],i)
+ if(a.qty)s.held=best.j
+ }
+ if(a.qty)s.active++
+ s.status=a.qty?'Holding '+assets6[s.held]:a.locked&&a.day===Math.floor(t/86400)?'Cash · daily pause':broad<2?'Cash · weak market breadth':'Cash · waiting for breakout'
+}
+function replay6(series){
+ const s=start6()
+ for(let i=50;i<series[0].length;i++)update6(s,series,i)
+ for(const a of [...s.base,s.pick])exitTrade(a,'End')
+ mark6(s);return s
+}
+if(typeof module!=='undefined')Object.assign(module.exports,{start6,update6,replay6})

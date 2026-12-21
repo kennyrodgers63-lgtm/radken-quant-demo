@@ -48,10 +48,20 @@ async function run(){
  }
  }catch{a.failures.push('Minute feed')}
  try{await updateHour(a)}catch{a.failures.push('Hourly feed')}
+ try{await scan6(a)}catch{a.failures.push('Portfolio feed')}
  a.checked=Math.floor(Date.now()/1000)
  if(a.failures.length)console.log('::warning::'+a.failures.join(', ')+' unavailable')
- if(a.failures.length===2)throw Error('No fresh feeds')
+ if(a.failures.length===3)throw Error('No fresh feeds')
  fs.writeFileSync(path,JSON.stringify(a))
  console.log('BTC paper account updated',a.source,a.last)
 }
 run().catch(e=>{console.error(e.message);process.exitCode=1})
+async function scan6(a){
+ const {start6,update6}=require('./engine.js')
+ const end=Math.floor((Date.now()/1000-90)/3600)*3600
+ if(a.scan?.last>=end)return
+ const series=await Promise.all(['BTC','ETH','SOL'].map(sym=>hours(sym,240,end)))
+ const scan=a.scan||start6()
+ for(let i=scan.last?50:239;i<240;i++)update6(scan,series,i)
+ a.scan=scan
+}
