@@ -1,237 +1,187 @@
-<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width, initial-scale=1"><title>Radken Quant</title>
-<style>body{max-width:920px;margin:5% auto;padding:16px;background:#09161d;color:#ebf4fa;font:16px system-ui}b,small{color:#58e8be}section{background:#11252f;border:1px solid #24404a;border-radius:16px;padding:20px;margin:18px 0;overflow:auto}button{padding:12px;border:0;border-radius:8px;background:#58e8be;font-weight:bold;cursor:pointer}button+button{background:#ffa698}table{width:100%;text-align:right;font:15px monospace}td,th{padding:10px;white-space:nowrap}td:first-child,th:first-child{text-align:left}p,footer{color:#acc2cb;line-height:1.6}svg{width:100%;height:110px}h1{letter-spacing:-1px}</style>
-<style>h2{font-size:clamp(26px,5vw,44px);margin:12px 0}#log{white-space:pre-line;line-height:1.9}summary{cursor:pointer}#quote{font-size:23px}button{margin:4px}section{margin:12px 0}footer{margin:26px 0}</style>
-<style>select{background:#213f50;color:white;padding:10px;border-radius:8px;font-weight:bold}#log{max-height:280px;overflow:auto;font:14px/2 monospace}#stats,#bt,#remote{line-height:1.9}h1{margin:8px 0}small{letter-spacing:2px}body{margin:2% auto}button:disabled{opacity:.5}</style>
-<small>RQ / 1.0 • PAPER TRADING ONLY</small><h1>Radken Quant</h1><section style="border-color:#48ab98"><small>V1.0 / BTC · ETH · SOL</small>
-<h2 style="font-size:24px">Portfolio lab</h2>
-<p>Strategy comparison · $10,000 each · BTC, ETH and SOL</p><b>Hourly cloud comparison</b><p id=reg9>Waiting for prices</p><div id=live9></div>
-<details><summary>How v0.9 works</summary><p>Mean reversion buys a recovery through the lower Bollinger Band (prior 20 closes, two standard deviations) and exits at the mean. Dynamic uses this in ranges, buys pullbacks in uptrends and skips downtrend entries. Trend requires the 20- and 50-hour averages to differ by more than one ATR. Trend exits trail by three ATRs or sell below the slow average.</p><p>Each starts with $10,000. Strategies hold one position up to 10% of cash, with a volatility stop, 72-hour limit and 12-hour cooldown. Buy and hold invests all funds equally in BTC, ETH and SOL. Exposure differs. Costs include a modeled 0.1% fee and 0.05% adverse slippage per side. Cash earns zero. Historical positions close at the end. Earlier versions use different costs.</p></details><details><summary>Earlier cloud models</summary><b>Cloud comparison · Updated every four hours</b><p id=clock8>Waiting for cloud data…</p><div id=live8></div></details><details><summary>Earlier hourly portfolios</summary><p id=now6>Waiting for cloud prices…</p><div id=forward6></div></details>
-<h3>Historical comparison</h3><select id=range6 aria-label="Portfolio period"><option value="0">Latest 90 days</option><option value="90">Prior 90 days</option><option value="180">Earlier 90 days</option><option value="270">Days 271–360</option><option value="360">Validation · days 361–450</option></select>
-<button id=test6>Run comparison and audit</button>
-<p id=msg6 role=status></p><div id=result6></div>
-<details><summary>How the portfolios differ</summary>
-<p>Compare the original hourly Pullback with a four-hour version and two variants that replace the fixed profit target with a trailing stop set three average true ranges below the closing price whenever that tightens the stop. Other exit rules and position sizing are unchanged. Each timeframe uses its own bars for indicators. The 72-hour holding limit and 12-hour wait stay in clock hours. Only completed UTC four-hour blocks are processed. Cash earns zero interest. Cloud accounts begin at the first observed boundary.</p><p>Each starts at $10,000. Version 0.5 divides cash equally across BTC, ETH and SOL and can hold three positions. Version 0.6 pools cash and holds at most one. It requires two markets above their rising-trend thresholds (20-hour mean above 50-hour mean, close above the 20-hour mean and positive 24-hour return).</p>
-<p>Among qualifying v0.5 breakouts with a positive daily return, v0.6 ranks by 24-hour return divided by ATR as a fraction of price. It uses the same trailing exits and pauses after a loss until the next UTC day. Exposure and position sizes differ, so results reflect both selection and allocation.</p>
-<p>v0.7 Breakout buys a new 48-hour closing high on at least 1.2× average volume and trails a three-ATR stop. Pullback buys a recovery above the prior 20-hour average with RSI 45–65 and targets twice the initial stop distance.</p>
-<p>Both require the 20-hour mean above the 50-hour mean and ATR between 0.3% and 2.5% of price. They select the largest moving-average gap relative to ATR. Each holds one position up to 10% of cash. Planned loss including estimated fees is capped at 0.15%, using a stop distance of 2.5 ATR or 1.2%, whichever is larger. Gaps can exceed this amount. Both exit below the slow average or after 72 hours and wait at least 12 hours after exiting. A loss locks entries for the rest of the UTC day.</p>
-<p>Coinbase hourly closes, 50 warm-up hours, 0.1% fee per side, no spread or slippage. Historical tests sell at the final close. The cloud test holds positions across updates. The local controls below apply only to the original minute account.</p></details></section>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Radken Quant</title>
+<meta name="description" content="Paper trading lab for Bitcoin, Ethereum and Solana strategies. No real money.">
+<meta name="theme-color" content="#12274a">
+<link rel="preload" href="archivo.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="styles.css?v=11">
+</head>
+<body>
+<header>
+  <div class="wrap bar">
+    <h1>Radken Quant</h1>
+    <p>Paper trading, no real money</p>
+    <nav aria-label="Main">
+      <a href="#market">Market</a>
+      <a href="#strategies">Strategies</a>
+      <a href="#backtests">Backtests</a>
+      <a href="#guide">How it works</a>
+    </nav>
+  </div>
+</header>
 
-<select id=pair aria-label="Paper account"><option value=BTC>Bitcoin / USD</option><option value=ETH>Ethereum / USD</option><option value=SOL>Solana / USD</option></select>
-<b id=status></b>
-<section><h2 id=quote></h2><div id=feed></div><svg viewBox="0 0 800 110" preserveAspectRatio="none" aria-label="Last 60 minute closes"><polyline id=line fill="none" stroke="#58e8be" stroke-width="3"/></svg><div id=signal></div></section>
-<button id=toggle>Pause</button><button id=stop>Close at last price &amp; pause</button>
-<section><small>LOCAL PAPER ACCOUNT · V0.3 BASELINE</small><h2 id=balance></h2><div id=stats></div><p id=position></p><b id=saved></b></section>
-<section style="border-color:#398e80"><small>V0.5 / HOURLY RESEARCH</small>
-<h2 style="font-size:24px">90-day strategy test</h2>
-<p>Each strategy starts with $10,000 per window. Compare identical Coinbase hourly closes, including modeled 0.1% fees each way. Earlier versions use hours here instead of minutes. The final 30 days are scored separately. The latest window overlaps previous short tests.</p>
-<select id=era aria-label="History window"><option value="0">Latest 90 days</option><option value="90">Prior 90 days</option><option value="180">Earlier 90 days</option></select> <button id=run90>Test selected market</button>
-<p id=notice role=status></p><div id=results></div>
-<details><summary>How the candidate trades</summary>
-<p>Buy a 20-hour closing breakout when the prior 20-hour mean exceeds the 50-hour mean, 14-hour RSI is 52–75, volume is at least 1.15 times the prior 20-hour mean and 14-hour average true range (ATR) is 0.2–3% of price. RSI and ATR use simple averages.</p>
-<p>Start the stop two ATRs below entry, bounded to 0.8–4%. Trail it at two ATRs. Exit at a close below the fast mean or at or below the stop. Size for 0.3% planned price risk, capped at 20% exposure. One loss pauses entries until the next UTC day. Gaps and fees can increase losses.</p>
-<p>Each window gets 50 prior bars for indicators. Replays close remaining positions at the end. All fills use signal closes without slippage or spread. A small sample or a profitable replay cannot establish future performance.</p></details>
-</section>
-<section><small>CLOUD HEALTH / BTC</small><p id=health>Checking…</p><p id=job></p><div id=hourlyCloud></div></section>
-<section><small>STRATEGY COMPARISON</small><p id=period></p><div id=bt></div><p id=diff></p>
-<select id=offset aria-label="Replay period"><option value="0">Latest day</option><option value="1">Previous day</option></select> <button id=long>Compare 24 hours on Coinbase</button><div id=daytest style="white-space:pre-line;line-height:1.8"></div>
-<details><summary>What changed in v0.4?</summary><p>The candidate requires a new 30-minute closing high, a 10-minute average above the 30-minute average and at least 0.4% recovery from the previous 30-minute low. It waits 15 minutes after selling and uses a 15-close trend exit. After one losing exit it pauses until the next UTC day. The same position size, stops, targets, equity limit and fees apply. Zero trades means it stayed in cash.</p></details></section>
-<section><small>CLOUD • BTC/USD</small><p id=remote>Checking latest snapshot…</p><div id=trial style="white-space:pre-line;line-height:1.9"></div><a style="color:#58e8be" href="https://github.com/kennyrodgers63-lgtm/radken-quant-demo/actions">Check cloud runs</a></section>
-<h3>Local trade history</h3><section id=log></section>
-<details><summary>How it works and what is saved</summary>
-<p>Each market starts with its own $10,000 virtual account. Only the selected local account runs while this page is open. Use one tab. This browser stores balances, totals and up to 500 recent trades per market. Clearing site data removes them. Version 0.2 did not save sessions.</p>
-<p>Every 20 seconds we check for a new one-minute close. Missed local minutes are skipped. The separate public cloud BTC simulation processes available closed minutes in batches scheduled every 15 minutes. Delays are possible. Local controls only affect this browser.</p>
-<p>Buy with 20% of cash above the previous ten closes. Exit below the prior five-close average, at a 2% loss or a 4% gain. A 3% daily equity decline or three consecutive losses locks trading until the next UTC day. Gaps can exceed stops.</p>
-<p>Both replays start with $10,000 each and use the first 30 minutes for warm-up. The rolling comparison uses up to 240 completed minutes. The optional 24-hour test uses Coinbase minute prices. The cloud comparison starts both strategies together and leaves positions open. The original local and cloud accounts keep using v0.3. The final position is sold at the last close. Net results include a model fee of 0.1% per side. Fills assume the signal close without spread or slippage. Win rate counts profitable exits. Drawdown is the largest percentage fall from peak equity. No real orders or guarantee of returns.</p></details>
-<footer>Aedifica ut Servias · Build to Serve</footer>
-<script src="engine.js?v=10"></script><script>
-const $=id=>document.getElementById(id),usd=n=>n.toLocaleString('en-US',{style:'currency',currency:'USD'}),date=t=>new Date(t*1000).toLocaleString()
-const metrics=a=>'Net '+usd(value(a)-10000)+' · '+a.closed+' closed · Win rate '+(a.closed?(100*a.wins/a.closed).toFixed(1)+'%':'—')+' · Max drawdown '+(100*a.dd).toFixed(2)+'% · Fees '+usd(a.fees)
-let a,key,market,version=0,busy=0,online=false
-function save(){
- try{localStorage.setItem(key,JSON.stringify(a));$('saved').textContent='Saved in this browser'}
- catch{$('saved').textContent='Storage unavailable · Session only'}
-}
-function render(){
- $('status').textContent=a.paused?'PAUSED':!online?'WAITING FOR FEED':a.locked?'RISK LOCK':'AUTO'
- $('toggle').textContent=a.paused?'Resume':'Pause'
- $('stop').disabled=!a.qty
- $('balance').textContent=usd(value(a))
- $('stats').textContent=metrics(a)+' · Cash '+usd(a.cash)
- $('position').textContent=a.qty?a.qty.toFixed(6)+' '+market+' · Entry '+usd(a.entry)+' · Stop '+usd(a.entry*.98)+' · Target '+usd(a.entry*1.04):'No open position'
- $('log').textContent=a.history.map(h=>date(h.time)+' · '+h.side+' @ '+usd(h.price)+(h.side==='Buy'?'':' · '+usd(h.net))).join('\n')||'No trades yet.'
-}
-function report(old,next){
- const delta=value(next)-value(old)
- return 'v0.3 · '+metrics(old)+'\n'+'v0.4 · '+metrics(next)+'\nDifference in equity · '+usd(delta)+(next.closed===0&&!next.qty?' · Candidate stayed in cash':'')
-}
-$('offset').onchange=()=>{$('daytest').textContent=''}
-$('long').onclick=async()=>{
- const id=version,symbol=market,box=$('daytest')
- $('long').disabled=true;$('offset').disabled=true
- const end=Math.floor(Date.now()/60000)*60-60-86400*Number($('offset').value),start=end-1440*60,points=new Map()
- try{
- for(let j=0;j<5;j++){
- if(id!==version)return
- box.textContent='Loading minute prices '+(j+1)+'/5'
- const from=start+j*288*60
- const url='https://api.exchange.coinbase.com/products/'+symbol+'-USD/candles?granularity=60&start='+new Date(from*1000).toISOString()+'&end='+new Date((from+288*60)*1000).toISOString()
- const res=await fetch(url,{signal:AbortSignal.timeout(12000)})
- if(!res.ok)throw Error()
- for(const r of await res.json())if(r[0]>=start&&r[0]<end)points.set(r[0],r)
- }
- const rows=validate([...points.values()],end)
- if(rows.length!==1440||rows.at(-1)[0]!==end)throw Error()
- if(id===version)box.textContent=symbol+' · Coinbase · '+date(start)+' – '+date(end)+'\n'+report(...compare(rows))
- }catch{if(id===version)box.textContent='Incomplete 24-hour feed. No results calculated. Try again later.'}
- finally{if(id===version){$('offset').disabled=false;$('long').disabled=false}}
-}
-function show(bars,venue){
- const [t,p]=bars.at(-1)
- $('quote').textContent=market+'/USD · '+usd(p)
- $('feed').textContent=venue+' · Last close '+date(t)
- const points=bars.slice(-60).map(r=>r[1]),min=Math.min(...points),range=Math.max(...points)-min||1
- $('line').setAttribute('points',points.map((v,i)=>[800*i/59,105-100*(v-min)/range].join(',')).join(' '))
- $('signal').textContent='60 min · Prior 10-close high '+usd(Math.max(...points.slice(-11,-1)))
- const sample=bars.slice(-240)
- $('period').textContent=market+' · '+venue+' · '+sample.length+' minutes including warm-up · '+date(sample[0][0])+' – '+date(t)
- $('bt').style.whiteSpace='pre-line'
- $('bt').textContent=report(...compare(sample))
-}
-async function poll(){
- const id=version
- if(busy===id)return
- busy=id
- try{
- const {bars,venue}=await candles(market,a.source)
- if(id!==version)return
- if(bars.at(-1)[0]<a.last)throw Error()
- online=true;a.source=venue;show(bars,venue)
- if(!a.paused)step(a,bars,bars.length-1)
- save()
- }catch{if(id===version){online=false;$('feed').textContent='Feed unavailable or stale · Decisions suspended · Retrying'}}
- finally{if(id===version){busy=0;render()}}
-}
-function select(){
- $('era').disabled=false;$('run90').disabled=false;$('results').textContent='';$('notice').textContent=''
- $('offset').disabled=false;$('long').disabled=false;$('daytest').textContent='';version++;market=$('pair').value;key='rq03-'+market;online=false
- try{a=JSON.parse(localStorage.getItem(key))||account()}catch{a=account()}
- for(const id of ['quote','signal','period','bt','saved'])$(id).textContent=''
- $('line').setAttribute('points','');$('feed').textContent='Connecting…';render();poll()
-}
-$('pair').onchange=select
-$('toggle').onclick=()=>{a.paused=!a.paused;save();render();if(!a.paused)poll()}
-$('stop').onclick=()=>{a.paused=true;exitTrade(a,'Manual');save();render()}
-async function cloud(){
- try{
- const res=await fetch('https://raw.githubusercontent.com/kennyrodgers63-lgtm/radken-quant-demo/paper-state/state.json?refresh='+Math.floor(Date.now()/120000),{cache:'no-store'})
- if(!res.ok)throw Error()
- const s=await res.json();health5(s)
- $('trial').textContent=s.trial?'Forward comparison since '+date(s.trial.start)+' · Gaps '+s.trial.gaps+'\n'+report(s.trial.old,s.trial.candidate):'Waiting for first paired run.'
- $('remote').textContent=(Date.now()/1000-s.last>2700?'Delayed · ':'')+s.source+' · '+date(s.last)+' · '+usd(value(s))+' · '+metrics(s)+' · Data gaps '+(s.gaps||0)
- }catch{$('reg9').textContent='Cloud snapshot unavailable';$('live9').textContent='';$('clock8').textContent='Cloud snapshot unavailable';$('live8').textContent='';$('now6').textContent='Cloud snapshot unavailable';$('forward6').textContent='';$('health').textContent='Cloud snapshot unavailable';$('hourlyCloud').textContent='';$('trial').textContent='';$('remote').textContent='Snapshot unavailable. Local accounts operate independently.'}
-}
-function table5(title,list){
- let html='<h3>'+title+'</h3><table><tr><th>Model</th><th>Net</th><th>Closed</th><th>Win rate</th><th>Drawdown</th><th>Fees</th></tr>'
- list.forEach((s,i)=>{
- const net=value(s)-10000
- html+='<tr><td>v0.'+(3+i)+'</td><td style="color:'+(net<0?'#ffac98':'#69e6c4')+'">'+usd(net)+'</td><td>'+s.closed+'</td><td>'+(s.closed?(100*s.wins/s.closed).toFixed(1)+'%':'—')+'</td><td>'+(s.dd*100).toFixed(2)+'%</td><td>'+usd(s.fees)+'</td></tr>'
- })
- return html+'</table>'
-}
-function signal5(a){
- const s=a.signals
- return s?a.regime+' · RSI '+s.rsi.toFixed(1)+' · Volume '+s.volume.toFixed(2)+'× · ATR '+usd(s.atr)+' · MA20 '+usd(s.fast)+' · MA50 '+usd(s.slow)+(a.qty?' · Stop '+usd(a.stop):''):'Awaiting indicators'
-}
-$('era').onchange=()=>{$('results').textContent='';$('notice').textContent=''}
-$('run90').onclick=async()=>{
- const id=version,symbol=market,end=Math.floor((Date.now()/1000-90)/3600)*3600-Number($('era').value)*86400
- $('era').disabled=true;$('run90').disabled=true;$('results').textContent=''
- try{
- const rows=await hours(symbol,2210,end,(j,n)=>{if(id!==version)throw Error();$('notice').textContent='Loading '+symbol+' · '+j+' / '+n+' hours'})
- if(id!==version)return
- const full=evaluateWindow(rows,50,2210),early=evaluateWindow(rows,50,1490),late=evaluateWindow(rows,1490,2210)
- $('notice').textContent=symbol+' · '+date(end-2160*3600)+' – '+date(end)+' · Split '+date(end-720*3600)
- $('results').innerHTML=table5('Full 90 days',full)+table5('First 60 days',early)+table5('Final 30 days',late)
- const note=document.createElement('p')
- note.textContent='v0.5 · '+full[2].closed+' of 100 target exits · '+signal5(full[2])
- $('results').append(note)
- }catch{if(id===version)$('notice').textContent='Could not verify every hour. No partial result shown. Retry later.'}
- finally{if(id===version){$('era').disabled=false;$('run90').disabled=false}}
-}
-async function jobCheck(){
- try{
- const res=await fetch('https://api.github.com/repos/kennyrodgers63-lgtm/radken-quant-demo/actions/workflows/paper.yml/runs?per_page=30',{signal:AbortSignal.timeout(9000)})
- const jobs=(await res.json()).workflow_runs
- const j=jobs[0],sched=jobs.find(r=>r.event==='schedule')
- $('job').textContent='Latest job · '+(j.conclusion||j.status)+' · '+j.event+' · '+new Date(j.created_at).toLocaleString()+(sched?' · Scheduled run '+(sched.conclusion||sched.status):' · No scheduled run in recent results')
- }catch{$('job').textContent='Job status unavailable. See Check cloud runs below.'}
-}
-function audit10(s){
- const trades=s.models.slice(0,2).flatMap((a,i)=>a.ledger.map(r=>({...r,model:i?'Dynamic':'Mean'})))
- const sum=(list,k)=>list.reduce((v,r)=>v+r[k],0)
- function group(label,list){
- if(!list.length)return ''
- return '<tr>'+[label,list.length,list.filter(r=>r.net<0).length,usd(sum(list,'gross')),usd(sum(list,'costs')),usd(sum(list,'net')),list.filter(r=>r.gross>0&&r.net<=0).length].map(v=>'<td>'+v+'</td>').join('')+'</tr>'
- }
- let html='<h3>Trade diagnostics</h3><p>Gross uses the same quantities before simulated fees and slippage. Flips counts profitable trades that lost their profit to costs. Conditions are measured at entry. Small groups can be misleading.</p><table><tr><th>Strategy / condition</th><th>Trades</th><th>Losses</th><th>Gross</th><th>Costs</th><th>Net</th><th>Flips</th></tr>'
- for(const name of ['Mean','Dynamic']){
- const list=trades.filter(t=>t.model===name)
- html+=group(name,list)
- for(const tag of ['up','range','down'])html+=group(name+' / '+tag,list.filter(t=>t.regime===tag))
- }
- html+='</table><h3>Closed trades · worst first</h3><div style="max-height:350px;overflow:auto"><table><tr>'+['Strategy','Asset','Trend','Entry','Exit','Buy','Sell','Reason','Gross','Costs','Net'].map(k=>'<th>'+k+'</th>').join('')+'</tr>'
- for(const t of trades.sort((x,y)=>x.net-y.net))html+='<tr>'+[t.model,t.symbol,t.regime,date(t.start),date(t.end),usd(t.buy),usd(t.sell),t.reason,usd(t.gross),usd(t.costs),usd(t.net)].map(v=>'<td>'+v+'</td>').join('')+'</tr>'
- return html+'</table></div>'
-}
+<main>
+<!-- MARKET -->
+<div class="view" id="view-market">
+  <div class="stage">
+    <div class="wrap">
+      <div class="quoteline">
+        <div>
+          <div class="pairs" id="pairs" role="group" aria-label="Choose a market">
+            <button data-pair="BTC">Bitcoin</button><button data-pair="ETH">Ethereum</button><button data-pair="SOL">Solana</button>
+          </div>
+          <h2 id="quote"></h2>
+          <p id="feed" role="status"></p>
+        </div>
+        <p id="move"></p>
+      </div>
+      <figure id="chart">
+        <p id="triggerLabel"></p>
+        <svg viewBox="0 0 800 240" preserveAspectRatio="none" role="img" aria-label="Closing price for each of the last 60 minutes">
+          <line id="trigger" x1="0" x2="800" vector-effect="non-scaling-stroke"/>
+          <polyline id="line" vector-effect="non-scaling-stroke"/>
+          <line id="cursor" y1="0" y2="240" vector-effect="non-scaling-stroke"/>
+        </svg>
+        <figcaption><span id="low"></span><span id="readout"></span><span id="high"></span></figcaption>
+      </figure>
+    </div>
+  </div>
 
-function table6(s,lab=false){
- const row=(name,list,dd)=>{
- const total=f=>list.reduce((n,a)=>n+f(a),0),n=total(a=>a.closed)
- return '<tr><td>'+name+'</td><td>'+usd(total(value)-10000)+'</td><td>'+n+'</td><td>'+(n?(100*total(a=>a.wins)/n).toFixed(1)+'%':'—')+'</td><td>'+(100*dd).toFixed(2)+'%</td><td>'+usd(total(a=>a.fees))+'</td></tr>'
- }
- const header='<table><tr><th>Model</th><th>Net</th><th>Closed</th><th>Win rate</th><th>Drawdown</th><th>Fees</th></tr>'
- if(lab===9)return header.replace('Fees','Costs')+s.models.map((m,i)=>row(['Mean reversion','Dynamic','Buy and hold'][i],[m],m.dd)).join('')+row('Cash',[account()],0)+'</table>'
- if(lab)return header+s.models.map((m,i)=>row(['1h fixed','1h trailing','4h fixed','4h trailing'][i],[m],m.dd)).join('')+row('Cash',[account()],0)+'</table>'
- return header+row('v0.5',s.base,s.dd)+row('v0.6',[s.pick],s.pick.dd)+s.models.map((a,i)=>row(i?'0.7 Pullback':'0.7 Breakout',[a],a.dd)).join('')+'</table>'
-}
-$('range6').onchange=()=>{$('msg6').textContent='';$('result6').textContent=''}
-$('test6').onclick=async()=>{
- const end=Math.floor((Date.now()/1000-90)/14400)*14400-86400*Number($('range6').value)
- $('test6').disabled=$('range6').disabled=true
- $('result6').textContent=''
- try{
- const series=[]
- for(const sym of assets6)series.push(await hours(sym,2360,end,j=>{$('msg6').textContent='Checking '+sym+' · '+j+' / 2360 hours'}))
- const lab=advance8(null,series,true),s=replay7(series.map(rows=>rows.slice(-2210)))
- $('msg6').textContent=date(end-2160*3600)+' – '+date(end)+' · v0.9 after fees and slippage'
- const audited=advance9(null,series,true)
- $('result6').innerHTML=table6(audited,9)+audit10(audited)+'<h3>v0.8 · Fees only</h3>'+table6(lab,true)+'<details><summary>Earlier models on the same dates</summary>'+table6(s)+'</details>'
- }catch{$('msg6').textContent='Missing hourly prices. Comparison withheld. Try again later.'}
- finally{$('test6').disabled=$('range6').disabled=false}
-}
-function cloud6(s){
- $('reg9').textContent=s.nine?s.nine.regimes+' · '+date(s.nine.last)+' · Gaps '+s.nine.gaps:'Awaiting first update'
- $('live9').innerHTML=s.nine?table6(s.nine,9):''
- const x=s.eight
- $('clock8').textContent=x?((Date.now()/1000-x.last>16200?'Delayed · ':'')+'Start '+date(x.start)+' · Through '+date(x.last)+' · Gaps '+x.gaps):'Awaiting first 4h snapshot'
- $('live8').innerHTML=x?table6(x,true):''
- const a=s.seven
- if(!a){$('now6').textContent='Awaiting first three-market update';return}
- $('now6').textContent=(Date.now()/1000-a.last>5400?'Delayed · ':'')+'Started '+date(a.start)+' · Last close '+date(a.last)+' · Gaps '+a.gaps+' · '+a.models.map((m,i)=>(i?'Pullback':'Breakout')+' '+(m.qty?assets6[m.asset]:'in cash')).join(' · ')
- $('forward6').innerHTML=table6(a)
-}
+  <div class="wrap account">
+    <section aria-labelledby="acct">
+      <h3 id="acct">Your practice account</h3>
+      <p id="balance" class="figure"></p>
+      <p id="status" class="state"></p>
+      <div class="actions"><button id="toggle" class="primary">Pause</button><button id="stop" class="quiet">Close at last price and pause</button></div>
+      <p id="saved" class="note"></p>
+    </section>
+    <section aria-labelledby="posn">
+      <h3 id="posn">Open position</h3>
+      <div id="position"></div>
+      <h3>Results so far</h3>
+      <dl id="stats" class="facts"></dl>
+    </section>
+  </div>
 
-function health5(s){cloud6(s);
- const now=Date.now()/1000,age=Math.floor((now-s.last)/60)
- $('health').textContent='Minute data · '+age+' min old'+(age>30?' · DELAYED':'')+(s.failures?.length?' · Unavailable: '+s.failures.join(', '):'')
- const h=s.hour
- $('hourlyCloud').textContent='Awaiting first hourly snapshot'
- if(!h)return
- $('hourlyCloud').innerHTML=table5('Hourly forward test',h.accounts)
- const note=document.createElement('p')
- note.textContent=(now-h.last>5400?'DELAYED · ':'')+'Coinbase · Started '+date(h.start)+' · Last close '+date(h.last)+' · Gaps '+h.gaps+' · '+signal5(h.accounts[2])
- $('hourlyCloud').append(note)
-}
+  <section class="wrap" aria-labelledby="hist">
+    <h3 id="hist">Trades</h3>
+    <div id="log" class="scroll tall" tabindex="0" role="region" aria-label="Trade history"></div>
+  </section>
+</div>
 
-jobCheck();setInterval(jobCheck,300000);select();cloud();setInterval(poll,20000);setInterval(cloud,120000)
-</script>
+<!-- STRATEGIES -->
+<div class="view" id="view-strategies" hidden>
+  <section class="wrap">
+    <h2>Which strategy is ahead?</h2>
+    <p class="lead">Two strategies run in the cloud against simply buying and holding, or staying in cash. All four start from $10,000 and use the same Bitcoin, Ethereum and Solana prices. Results are after modeled fees and slippage.</p>
+    <div id="regimes" class="regimes"></div>
+    <div id="live9"></div>
+    <p id="reg9" class="note" role="status">Waiting for prices</p>
+  </section>
+
+  <section class="wrap">
+    <h2>Cloud status</h2>
+    <p id="health">Checking…</p>
+    <p id="job"></p>
+    <p><a href="https://github.com/kennyrodgers63-lgtm/radken-quant-demo/actions">See every cloud run on GitHub</a></p>
+  </section>
+
+  <section class="wrap">
+    <h2>Earlier versions still running</h2>
+    <details><summary>v0.8, one-hour and four-hour pullbacks</summary><div id="live8"></div><p id="clock8" class="note">Waiting for cloud data…</p></details>
+    <details><summary>v0.5 to v0.7, three-market portfolios</summary><div id="forward6"></div><p id="now6" class="note">Waiting for cloud prices…</p></details>
+    <details><summary>v0.3 to v0.5, Bitcoin every hour</summary><div id="hourlyCloud"></div></details>
+    <details><summary>v0.3 and v0.4, Bitcoin every minute</summary><div id="trial"></div></details>
+    <details><summary>Original v0.3 cloud account</summary><div id="remote"></div></details>
+  </section>
+</div>
+
+<!-- BACKTESTS -->
+<div class="view" id="view-backtests" hidden>
+  <section class="wrap">
+    <h2>Test every strategy on past prices</h2>
+    <p class="lead">Replays 90 days of hourly prices for all three markets, then lists every trade so you can see where money was made or lost.</p>
+    <div class="actions"><select id="range6" aria-label="Period for the portfolio test"><option value="0">Latest 90 days</option><option value="90">Prior 90 days</option><option value="180">Earlier 90 days</option><option value="270">Days 271–360</option><option value="360">Validation, days 361–450</option></select>
+    <button id="test6" class="primary">Run comparison and audit</button></div>
+    <p id="msg6" class="note" role="status"></p><div id="result6"></div>
+  </section>
+
+  <section class="wrap">
+    <h2>Test one market</h2>
+    <p class="lead">These use the market you select here, which is also the one shown on the Market page.</p>
+    <div class="pairs onpaper" id="pairs2" role="group" aria-label="Market to test">
+      <button data-pair="BTC">Bitcoin</button><button data-pair="ETH">Ethereum</button><button data-pair="SOL">Solana</button>
+    </div>
+
+    <h3>90 days, hour by hour</h3>
+    <p>Compares v0.3, v0.4 and v0.5, with the final 30 days scored separately. The latest window overlaps previous short tests.</p>
+    <div class="actions"><select id="era" aria-label="Period for the 90-day test"><option value="0">Latest 90 days</option><option value="90">Prior 90 days</option><option value="180">Earlier 90 days</option></select>
+    <button id="run90" class="primary">Test selected market</button></div>
+    <p id="notice" class="note" role="status"></p><div id="results"></div>
+
+    <h3>24 hours, minute by minute</h3>
+    <p>Compares v0.3 and v0.4 on Coinbase minute prices.</p>
+    <div class="actions"><select id="offset" aria-label="Period for the 24-hour test"><option value="0">Latest day</option><option value="1">Previous day</option></select>
+    <button id="long" class="primary">Compare 24 hours</button></div>
+    <p id="daynote" class="note" role="status"></p><div id="daytest"></div>
+
+    <h3>Last few hours</h3>
+    <p id="period"></p><div id="bt"></div>
+  </section>
+</div>
+
+<!-- GUIDE -->
+<div class="view" id="view-guide" hidden>
+  <section class="wrap prose">
+    <h2>How it works</h2>
+    <p>Radken Quant tests trading rules against real prices with pretend money. No real orders are placed and there is no guarantee of returns. A small sample or a profitable replay cannot establish future performance.</p>
+
+    <h3>Reading the results</h3>
+    <p>Bars show how far each strategy has moved from its $10,000 start: right for a gain, left for a loss. Win rate counts profitable exits. Drawdown is the largest percentage fall from peak equity.</p>
+
+    <h3>Your practice account</h3>
+    <p>Each market starts with its own $10,000 virtual account. Only the selected account runs, and only while this page is open. Use one tab. This browser stores balances, totals and up to 500 recent trades per market. Clearing site data removes them. Version 0.2 did not save sessions.</p>
+    <p>Every 20 seconds we check for a new one-minute close. Missed minutes are skipped.</p>
+    <p>It buys with 20% of cash above the previous ten closes. It exits below the prior five-close average, at a 2% loss or a 4% gain. A 3% daily equity decline or three consecutive losses locks trading until the next UTC day. Prices can jump past stops.</p>
+
+    <h3>The cloud accounts</h3>
+    <p>The public cloud simulation is separate from your browser and your controls do not affect it. It processes available closed minutes in batches scheduled every 15 minutes, and delays are possible. The minute comparison starts both strategies together and leaves positions open. The original local and cloud accounts keep using v0.3.</p>
+
+    <h3>The strategies</h3>
+    <details><summary>v0.9, the current comparison</summary>
+    <p>Mean reversion buys a recovery through the lower Bollinger Band (prior 20 closes, two standard deviations) and exits at the mean. Dynamic uses this in ranges, buys pullbacks in uptrends and skips downtrend entries. Trend requires the 20- and 50-hour averages to differ by more than one ATR. Trend exits trail by three ATRs or sell below the slow average.</p>
+    <p>Each starts with $10,000. Strategies hold one position up to 10% of cash, with a volatility stop, 72-hour limit and 12-hour cooldown. Buy and hold invests all funds equally in BTC, ETH and SOL. Exposure differs. Costs include a modeled 0.1% fee and 0.05% adverse slippage per side. Cash earns zero. Historical positions close at the end. Earlier versions use different costs.</p></details>
+
+    <details><summary>v0.8, one-hour and four-hour pullbacks</summary>
+    <p>Compares the original hourly Pullback with a four-hour version and two variants that replace the fixed profit target with a trailing stop set three average true ranges below the closing price whenever that tightens the stop. Other exit rules and position sizing are unchanged. Each timeframe uses its own bars for indicators. The 72-hour holding limit and 12-hour wait stay in clock hours. Only completed UTC four-hour blocks are processed. Cash earns zero interest. Cloud accounts begin at the first observed boundary.</p></details>
+
+    <details><summary>v0.7, Breakout and Pullback</summary>
+    <p>Breakout buys a new 48-hour closing high on at least 1.2× average volume and trails a three-ATR stop. Pullback buys a recovery above the prior 20-hour average with RSI 45–65 and targets twice the initial stop distance.</p>
+    <p>Both require the 20-hour mean above the 50-hour mean and ATR between 0.3% and 2.5% of price. They select the largest moving-average gap relative to ATR. Each holds one position up to 10% of cash. Planned loss including estimated fees is capped at 0.15%, using a stop distance of 2.5 ATR or 1.2%, whichever is larger. Gaps can exceed this amount. Both exit below the slow average or after 72 hours and wait at least 12 hours after exiting. A loss locks entries for the rest of the UTC day.</p></details>
+
+    <details><summary>v0.6, best of three markets</summary>
+    <p>Each portfolio starts at $10,000. Version 0.5 divides cash equally across BTC, ETH and SOL and can hold three positions. Version 0.6 pools cash and holds at most one. It requires two markets above their rising-trend thresholds (20-hour mean above 50-hour mean, close above the 20-hour mean and positive 24-hour return).</p>
+    <p>Among qualifying v0.5 breakouts with a positive daily return, v0.6 ranks by 24-hour return divided by ATR as a fraction of price. It uses the same trailing exits and pauses after a loss until the next UTC day. Exposure and position sizes differ, so results reflect both selection and allocation.</p></details>
+
+    <details><summary>v0.5, hourly breakout</summary>
+    <p>Buys a 20-hour closing breakout when the prior 20-hour mean exceeds the 50-hour mean, 14-hour RSI is 52–75, volume is at least 1.15 times the prior 20-hour mean and 14-hour average true range (ATR) is 0.2–3% of price. RSI and ATR use simple averages.</p>
+    <p>Starts the stop two ATRs below entry, bounded to 0.8–4%, and trails it at two ATRs. Exits at a close below the fast mean or at or below the stop. Sizes for 0.3% planned price risk, capped at 20% exposure. One loss pauses entries until the next UTC day. Gaps and fees can increase losses.</p></details>
+
+    <details><summary>v0.4, filtered minute breakout</summary>
+    <p>Requires a new 30-minute closing high, a 10-minute average above the 30-minute average and at least 0.4% recovery from the previous 30-minute low. It waits 15 minutes after selling and uses a 15-close trend exit. After one losing exit it pauses until the next UTC day. The same position size, stops, targets, equity limit and fees apply as v0.3. Zero trades means it stayed in cash.</p></details>
+
+    <h3>How the tests are run</h3>
+    <p>Hourly tests of v0.3 to v0.8 use Coinbase hourly closes, 50 warm-up hours and a 0.1% fee per side, with no spread or slippage. Versions 0.3 and 0.4 use hours there instead of minutes. Historical tests sell at the final close. The cloud test holds positions across updates.</p>
+    <p>Minute replays start with $10,000 each, use the first 30 minutes for warm-up and sell any final position at the last close. The recent comparison uses up to 240 completed minutes. Net results include a modeled 0.1% fee per side. Fills assume the signal close without spread or slippage.</p>
+  </section>
+</div>
+</main>
+
+<footer class="wrap"><p>Aedifica ut Servias. Build to Serve.</p><p>Version 1.0</p></footer>
+<script src="engine.js?v=10"></script>
+<script src="app.js?v=11"></script>
+</body>
+</html>
