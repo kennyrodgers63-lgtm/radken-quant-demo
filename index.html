@@ -2,22 +2,24 @@
 <style>body{max-width:920px;margin:5% auto;padding:16px;background:#09161d;color:#ebf4fa;font:16px system-ui}b,small{color:#58e8be}section{background:#11252f;border:1px solid #24404a;border-radius:16px;padding:20px;margin:18px 0;overflow:auto}button{padding:12px;border:0;border-radius:8px;background:#58e8be;font-weight:bold;cursor:pointer}button+button{background:#ffa698}table{width:100%;text-align:right;font:15px monospace}td,th{padding:10px;white-space:nowrap}td:first-child,th:first-child{text-align:left}p,footer{color:#acc2cb;line-height:1.6}svg{width:100%;height:110px}h1{letter-spacing:-1px}</style>
 <style>h2{font-size:clamp(26px,5vw,44px);margin:12px 0}#log{white-space:pre-line;line-height:1.9}summary{cursor:pointer}#quote{font-size:23px}button{margin:4px}section{margin:12px 0}footer{margin:26px 0}</style>
 <style>select{background:#213f50;color:white;padding:10px;border-radius:8px;font-weight:bold}#log{max-height:280px;overflow:auto;font:14px/2 monospace}#stats,#bt,#remote{line-height:1.9}h1{margin:8px 0}small{letter-spacing:2px}body{margin:2% auto}button:disabled{opacity:.5}</style>
-<small>RQ / 0.3 • PAPER TRADING ONLY</small><h1>Radken Quant</h1>
+<small>RQ / 0.4 • PAPER TRADING ONLY</small><h1>Radken Quant</h1>
 <select id=pair aria-label="Paper account"><option value=BTC>Bitcoin / USD</option><option value=ETH>Ethereum / USD</option><option value=SOL>Solana / USD</option></select>
 <b id=status></b>
 <section><h2 id=quote></h2><div id=feed></div><svg viewBox="0 0 800 110" preserveAspectRatio="none" aria-label="Last 60 minute closes"><polyline id=line fill="none" stroke="#58e8be" stroke-width="3"/></svg><div id=signal></div></section>
 <button id=toggle>Pause</button><button id=stop>Close at last price &amp; pause</button>
-<section><small>LOCAL PAPER ACCOUNT</small><h2 id=balance></h2><div id=stats></div><p id=position></p><b id=saved></b></section>
-<section><small>HISTORICAL REPLAY</small><p id=period></p><div id=bt></div></section>
-<section><small>CLOUD • BTC/USD</small><p id=remote>Checking latest snapshot…</p><a style="color:#58e8be" href="https://github.com/kennyrodgers63-lgtm/radken-quant-demo/actions">Check cloud runs</a></section>
+<section><small>LOCAL PAPER ACCOUNT · V0.3 BASELINE</small><h2 id=balance></h2><div id=stats></div><p id=position></p><b id=saved></b></section>
+<section><small>STRATEGY COMPARISON</small><p id=period></p><div id=bt></div><p id=diff></p>
+<select id=offset aria-label="Replay period"><option value="0">Latest day</option><option value="1">Previous day</option></select> <button id=long>Compare 24 hours on Coinbase</button><div id=daytest style="white-space:pre-line;line-height:1.8"></div>
+<details><summary>What changed in v0.4?</summary><p>The candidate requires a new 30-minute closing high, a 10-minute average above the 30-minute average and at least 0.4% recovery from the previous 30-minute low. It waits 15 minutes after selling and uses a 15-close trend exit. After one losing exit it pauses until the next UTC day. The same position size, stops, targets, equity limit and fees apply. Zero trades means it stayed in cash.</p></details></section>
+<section><small>CLOUD • BTC/USD</small><p id=remote>Checking latest snapshot…</p><div id=trial style="white-space:pre-line;line-height:1.9"></div><a style="color:#58e8be" href="https://github.com/kennyrodgers63-lgtm/radken-quant-demo/actions">Check cloud runs</a></section>
 <h3>Local trade history</h3><section id=log></section>
 <details><summary>How it works and what is saved</summary>
 <p>Each market starts with its own $10,000 virtual account. Only the selected local account runs while this page is open. Use one tab. This browser stores balances, totals and up to 500 recent trades per market. Clearing site data removes them. Version 0.2 did not save sessions.</p>
 <p>Every 20 seconds we check for a new one-minute close. Missed local minutes are skipped. The separate public cloud BTC simulation processes available closed minutes in batches scheduled every 15 minutes. Delays are possible. Local controls only affect this browser.</p>
 <p>Buy with 20% of cash above the previous ten closes. Exit below the prior five-close average, at a 2% loss or a 4% gain. A 3% daily equity decline or three consecutive losses locks trading until the next UTC day. Gaps can exceed stops.</p>
-<p>Replay starts fresh on up to 240 completed minutes, using ten for warm-up. The final position is sold at the last close. Net results include a model fee of 0.1% per side. Fills assume the signal close without spread or slippage. Win rate counts profitable exits. Drawdown is the largest percentage fall from peak equity. No real orders or guarantee of returns.</p></details>
+<p>Both replays start with $10,000 each and use the first 30 minutes for warm-up. The rolling comparison uses up to 240 completed minutes. The optional 24-hour test uses Coinbase minute prices. The cloud comparison starts both strategies together and leaves positions open. The original local and cloud accounts keep using v0.3. The final position is sold at the last close. Net results include a model fee of 0.1% per side. Fills assume the signal close without spread or slippage. Win rate counts profitable exits. Drawdown is the largest percentage fall from peak equity. No real orders or guarantee of returns.</p></details>
 <footer>Aedifica ut Servias · Build to Serve</footer>
-<script src="engine.js"></script><script>
+<script src="engine.js?v=04"></script><script>
 const $=id=>document.getElementById(id),usd=n=>n.toLocaleString('en-US',{style:'currency',currency:'USD'}),date=t=>new Date(t*1000).toLocaleString()
 const metrics=a=>'Net '+usd(value(a)-10000)+' · '+a.closed+' closed · Win rate '+(a.closed?(100*a.wins/a.closed).toFixed(1)+'%':'—')+' · Max drawdown '+(100*a.dd).toFixed(2)+'% · Fees '+usd(a.fees)
 let a,key,market,version=0,busy=0,online=false
@@ -34,6 +36,31 @@ function render(){
  $('position').textContent=a.qty?a.qty.toFixed(6)+' '+market+' · Entry '+usd(a.entry)+' · Stop '+usd(a.entry*.98)+' · Target '+usd(a.entry*1.04):'No open position'
  $('log').textContent=a.history.map(h=>date(h.time)+' · '+h.side+' @ '+usd(h.price)+(h.side==='Buy'?'':' · '+usd(h.net))).join('\n')||'No trades yet.'
 }
+function report(old,next){
+ const delta=value(next)-value(old)
+ return 'v0.3 · '+metrics(old)+'\n'+'v0.4 · '+metrics(next)+'\nDifference in equity · '+usd(delta)+(next.closed===0&&!next.qty?' · Candidate stayed in cash':'')
+}
+$('offset').onchange=()=>{$('daytest').textContent=''}
+$('long').onclick=async()=>{
+ const id=version,symbol=market,box=$('daytest')
+ $('long').disabled=true;$('offset').disabled=true
+ const end=Math.floor(Date.now()/60000)*60-60-86400*Number($('offset').value),start=end-1440*60,points=new Map()
+ try{
+ for(let j=0;j<5;j++){
+ if(id!==version)return
+ box.textContent='Loading minute prices '+(j+1)+'/5'
+ const from=start+j*288*60
+ const url='https://api.exchange.coinbase.com/products/'+symbol+'-USD/candles?granularity=60&start='+new Date(from*1000).toISOString()+'&end='+new Date((from+288*60)*1000).toISOString()
+ const res=await fetch(url,{signal:AbortSignal.timeout(12000)})
+ if(!res.ok)throw Error()
+ for(const r of await res.json())if(r[0]>=start&&r[0]<end)points.set(r[0],r)
+ }
+ const rows=validate([...points.values()],end)
+ if(rows.length!==1440||rows.at(-1)[0]!==end)throw Error()
+ if(id===version)box.textContent=symbol+' · Coinbase · '+date(start)+' – '+date(end)+'\n'+report(...compare(rows))
+ }catch{if(id===version)box.textContent='Incomplete 24-hour feed. No results calculated. Try again later.'}
+ finally{if(id===version){$('offset').disabled=false;$('long').disabled=false}}
+}
 function show(bars,venue){
  const [t,p]=bars.at(-1)
  $('quote').textContent=market+'/USD · '+usd(p)
@@ -41,11 +68,10 @@ function show(bars,venue){
  const points=bars.slice(-60).map(r=>r[1]),min=Math.min(...points),range=Math.max(...points)-min||1
  $('line').setAttribute('points',points.map((v,i)=>[800*i/59,105-100*(v-min)/range].join(',')).join(' '))
  $('signal').textContent='60 min · Prior 10-close high '+usd(Math.max(...points.slice(-11,-1)))
- const replay=account(),sample=bars.slice(-240)
- for(let i=10;i<sample.length;i++)step(replay,sample,i)
- exitTrade(replay,'End')
- $('period').textContent=market+' · '+sample.length+' minutes including warm-up · '+date(sample[0][0])+' – '+date(t)
- $('bt').textContent=metrics(replay)
+ const sample=bars.slice(-240)
+ $('period').textContent=market+' · '+venue+' · '+sample.length+' minutes including warm-up · '+date(sample[0][0])+' – '+date(t)
+ $('bt').style.whiteSpace='pre-line'
+ $('bt').textContent=report(...compare(sample))
 }
 async function poll(){
  const id=version
@@ -62,7 +88,7 @@ async function poll(){
  finally{if(id===version){busy=0;render()}}
 }
 function select(){
- version++;market=$('pair').value;key='rq03-'+market;online=false
+ $('offset').disabled=false;$('long').disabled=false;$('daytest').textContent='';version++;market=$('pair').value;key='rq03-'+market;online=false
  try{a=JSON.parse(localStorage.getItem(key))||account()}catch{a=account()}
  for(const id of ['quote','signal','period','bt','saved'])$(id).textContent=''
  $('line').setAttribute('points','');$('feed').textContent='Connecting…';render();poll()
@@ -75,6 +101,7 @@ async function cloud(){
  const res=await fetch('https://raw.githubusercontent.com/kennyrodgers63-lgtm/radken-quant-demo/paper-state/state.json',{cache:'no-store'})
  if(!res.ok)throw Error()
  const s=await res.json()
+ $('trial').textContent=s.trial?'Forward comparison since '+date(s.trial.start)+' · Gaps '+s.trial.gaps+'\n'+report(s.trial.old,s.trial.candidate):'Waiting for first paired run.'
  $('remote').textContent=(Date.now()/1000-s.last>2700?'Delayed · ':'')+s.source+' · '+date(s.last)+' · '+usd(value(s))+' · '+metrics(s)+' · Data gaps '+(s.gaps||0)
  }catch{$('remote').textContent='Snapshot unavailable. Local accounts operate independently.'}
 }

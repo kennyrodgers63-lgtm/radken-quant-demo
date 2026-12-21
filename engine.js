@@ -15,9 +15,12 @@ function exitTrade(a,reason){
  measure(a)
 }
 function measure(a){a.peak=Math.max(a.peak,value(a));a.dd=Math.max(a.dd,1-value(a)/a.peak)}
-function step(a,bars,i){
+function step(a,bars,i,filtered=false){
  const [time,p]=bars[i]
- if(time<=a.last||i<10)return
+ if(time<=a.last||i<(filtered?30:10))return
+ if(filtered && a.loss>=1)a.locked=true
+ const window30=filtered?bars.slice(i-30,i).map(r=>r[1]):[]
+ const mean=xs=>xs.reduce((s,p)=>s+p,0)/xs.length
  const day=Math.floor(time/86400)
  if(day!==a.day){a.day=day;a.base=value(a);a.loss=0;a.locked=false}
  a.price=p;a.last=time
@@ -27,10 +30,13 @@ function step(a,bars,i){
  else if(a.qty){
  if(p<=a.entry*.98)exitTrade(a,'Stop')
  else if(p>=a.entry*1.04)exitTrade(a,'Target')
- else if(p<prev.slice(-5).reduce((x,y)=>x+y)/5)exitTrade(a,'Trend')
- }else if(p>Math.max(...prev)){
+ else if(filtered?p<mean(window30.slice(-15)):p<mean(prev.slice(-5)))exitTrade(a,'Trend')
+ }else if(filtered ? p>Math.max(...window30) &&
+ mean(prev)>mean(window30) && p/Math.min(...window30)>=1.004 &&
+ (!a.history.length||time-a.history[0].time>=900) : p>Math.max(...prev)){
  a.cost=a.cash*.2;a.cash-=a.cost;a.entry=p;a.qty=a.cost*.999/p;a.fees+=a.cost*.001;trade(a,'Buy')
  }
+ if(filtered && a.loss>=1)a.locked=true
  measure(a)
 }
 function validate(raw,now){
@@ -52,3 +58,13 @@ async function candles(symbol,source){
  throw Error('Feed unavailable for '+symbol)
 }
 if(typeof module!=='undefined')module.exports={account,step,candles,value}
+
+function compare(bars){
+ const old=account(),candidate=account()
+ for(let i=30;i<bars.length;i++){
+ step(old,bars,i)
+ step(candidate,bars,i,true)
+ }
+ exitTrade(old,'End');exitTrade(candidate,'End')
+ return [old,candidate]
+}
