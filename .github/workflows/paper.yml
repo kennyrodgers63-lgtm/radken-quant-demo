@@ -1,0 +1,35 @@
+name: Bitcoin paper simulation
+on:
+  schedule:
+    - cron: '7,22,37,52 * * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/paper.yml', 'engine.js', 'cloud.cjs']
+permissions:
+  contents: write
+concurrency: bitcoin-paper
+jobs:
+  simulate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check strategy and process completed minutes
+        run: |
+          set -euo pipefail
+          node test.cjs
+          if git ls-remote --heads origin refs/heads/paper-state | grep -q paper-state; then
+            git fetch --depth=1 origin refs/heads/paper-state
+            git show FETCH_HEAD:state.json > state.json
+            parent=(-p "$(git rev-parse FETCH_HEAD)")
+          else
+            parent=()
+          fi
+          node cloud.cjs
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          blob=$(git hash-object -w state.json)
+          tree=$(printf '100644 blob %s\tstate.json\n' "$blob" | git mktree)
+          commit=$(git commit-tree "$tree" "${parent[@]}" -m 'Update BTC paper snapshot')
+          git push origin "$commit:refs/heads/paper-state"
