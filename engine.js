@@ -213,7 +213,7 @@ function model7(a,series,i,mode){
  exitTrade(a,reason)
  a.next=t+12*3600
  if(a.loss)a.locked=true
- }else if(!mode)a.stop=Math.max(a.stop,p-3*x.atr)
+ }else if(mode!==1)a.stop=Math.max(a.stop,p-3*x.atr)
  measure(a);return
  }
  if(a.locked||t<(a.next||0))return
@@ -240,3 +240,35 @@ function replay7(series){
  mark6(s);return s
 }
 if(typeof module!=='undefined')Object.assign(module.exports,{start7,update7,replay7,enter7})
+function group4(rows){
+ const out=[]
+ for(let i=3;i<rows.length;i++){
+ const t=rows[i][0]
+ if(t%14400)continue
+ const pack=rows.slice(i-3,i+1)
+ if(pack.some((r,j)=>r[0]!==t-(3-j)*3600))throw Error('Incomplete 4h bar')
+ out.push([t,rows[i][1],Math.max(...pack.map(r=>r[2])),Math.min(...pack.map(r=>r[3])),pack.reduce((v,r)=>v+r[4],0)])
+ }
+ return out
+}
+function advance8(prev,series,replay=false){
+ const grouped=series.map(group4),end=grouped[0].at(-1)[0]
+ const s=prev||{models:Array.from({length:4},()=>account()),last:0,gaps:0,start:replay?end-2160*3600:end}
+ const first=s.last||s.start
+ if(first>=end)return s
+ if(first<grouped[0][49][0])s.gaps++
+ const cutoff=Math.max(first,grouped[0][49][0])
+ for(const [k,sets] of [series,grouped].entries()){
+ for(let i=50;i<sets[0].length;i++){
+ const t=sets[0][i][0]
+ if(t<=cutoff||t>end)continue
+ if(sets.some(rows=>rows[i][0]!==t))throw Error('Unaligned bars')
+ model7(s.models[k*2],sets,i,1)
+ model7(s.models[k*2+1],sets,i,2)
+ }
+ }
+ s.last=end
+ if(replay)for(const m of s.models)exitTrade(m,'End')
+ return s
+}
+if(typeof module!=='undefined')Object.assign(module.exports,{advance8,group4})

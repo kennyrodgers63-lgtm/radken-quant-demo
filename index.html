@@ -2,14 +2,14 @@
 <style>body{max-width:920px;margin:5% auto;padding:16px;background:#09161d;color:#ebf4fa;font:16px system-ui}b,small{color:#58e8be}section{background:#11252f;border:1px solid #24404a;border-radius:16px;padding:20px;margin:18px 0;overflow:auto}button{padding:12px;border:0;border-radius:8px;background:#58e8be;font-weight:bold;cursor:pointer}button+button{background:#ffa698}table{width:100%;text-align:right;font:15px monospace}td,th{padding:10px;white-space:nowrap}td:first-child,th:first-child{text-align:left}p,footer{color:#acc2cb;line-height:1.6}svg{width:100%;height:110px}h1{letter-spacing:-1px}</style>
 <style>h2{font-size:clamp(26px,5vw,44px);margin:12px 0}#log{white-space:pre-line;line-height:1.9}summary{cursor:pointer}#quote{font-size:23px}button{margin:4px}section{margin:12px 0}footer{margin:26px 0}</style>
 <style>select{background:#213f50;color:white;padding:10px;border-radius:8px;font-weight:bold}#log{max-height:280px;overflow:auto;font:14px/2 monospace}#stats,#bt,#remote{line-height:1.9}h1{margin:8px 0}small{letter-spacing:2px}body{margin:2% auto}button:disabled{opacity:.5}</style>
-<small>RQ / 0.7 • PAPER TRADING ONLY</small><h1>Radken Quant</h1><section style="border-color:#48ab98"><small>V0.7 / BTC · ETH · SOL</small>
+<small>RQ / 0.8 • PAPER TRADING ONLY</small><h1>Radken Quant</h1><section style="border-color:#48ab98"><small>V0.8 / BTC · ETH · SOL</small>
 <h2 style="font-size:24px">Portfolio lab</h2>
-<p>Four paper portfolios · $10,000 each · Hourly prices</p><b>Cloud comparison</b><p id=now6>Waiting for cloud prices…</p><div id=forward6></div>
+<p>Pullback strategies · $10,000 each · BTC, ETH and SOL</p><b>Cloud comparison · Updated every four hours</b><p id=clock8>Waiting for cloud data…</p><div id=live8></div><details><summary>Earlier hourly portfolios</summary><p id=now6>Waiting for cloud prices…</p><div id=forward6></div></details>
 <h3>Historical comparison</h3><select id=range6 aria-label="Portfolio period"><option value="0">Latest 90 days</option><option value="90">Prior 90 days</option><option value="180">Earlier 90 days</option><option value="270">Oldest 90 days</option></select>
 <button id=test6>Compare portfolios</button>
 <p id=msg6 role=status></p><div id=result6></div>
 <details><summary>How the portfolios differ</summary>
-<p>Each starts at $10,000. Version 0.5 divides cash equally across BTC, ETH and SOL and can hold three positions. Version 0.6 pools cash and holds at most one. It requires two markets above their rising-trend thresholds (20-hour mean above 50-hour mean, close above the 20-hour mean and positive 24-hour return).</p>
+<p>Compare the original hourly Pullback with a four-hour version and two variants that replace the fixed profit target with a trailing stop set three average true ranges below the closing price whenever that tightens the stop. Other exit rules and position sizing are unchanged. Each timeframe uses its own bars for indicators. The 72-hour holding limit and 12-hour wait stay in clock hours. Only completed UTC four-hour blocks are processed. Cash earns zero interest. Cloud accounts begin at the first observed boundary.</p><p>Each starts at $10,000. Version 0.5 divides cash equally across BTC, ETH and SOL and can hold three positions. Version 0.6 pools cash and holds at most one. It requires two markets above their rising-trend thresholds (20-hour mean above 50-hour mean, close above the 20-hour mean and positive 24-hour return).</p>
 <p>Among qualifying v0.5 breakouts with a positive daily return, v0.6 ranks by 24-hour return divided by ATR as a fraction of price. It uses the same trailing exits and pauses after a loss until the next UTC day. Exposure and position sizes differ, so results reflect both selection and allocation.</p>
 <p>v0.7 Breakout buys a new 48-hour closing high on at least 1.2× average volume and trails a three-ATR stop. Pullback buys a recovery above the prior 20-hour average with RSI 45–65 and targets twice the initial stop distance.</p>
 <p>Both require the 20-hour mean above the 50-hour mean and ATR between 0.3% and 2.5% of price. They select the largest moving-average gap relative to ATR. Each holds one position up to 10% of cash. Planned loss including estimated fees is capped at 0.15%, using a stop distance of 2.5 ATR or 1.2%, whichever is larger. Gaps can exceed this amount. Both exit below the slow average or after 72 hours and wait at least 12 hours after exiting. A loss locks entries for the rest of the UTC day.</p>
@@ -42,7 +42,7 @@
 <p>Buy with 20% of cash above the previous ten closes. Exit below the prior five-close average, at a 2% loss or a 4% gain. A 3% daily equity decline or three consecutive losses locks trading until the next UTC day. Gaps can exceed stops.</p>
 <p>Both replays start with $10,000 each and use the first 30 minutes for warm-up. The rolling comparison uses up to 240 completed minutes. The optional 24-hour test uses Coinbase minute prices. The cloud comparison starts both strategies together and leaves positions open. The original local and cloud accounts keep using v0.3. The final position is sold at the last close. Net results include a model fee of 0.1% per side. Fills assume the signal close without spread or slippage. Win rate counts profitable exits. Drawdown is the largest percentage fall from peak equity. No real orders or guarantee of returns.</p></details>
 <footer>Aedifica ut Servias · Build to Serve</footer>
-<script src="engine.js?v=07"></script><script>
+<script src="engine.js?v=08"></script><script>
 const $=id=>document.getElementById(id),usd=n=>n.toLocaleString('en-US',{style:'currency',currency:'USD'}),date=t=>new Date(t*1000).toLocaleString()
 const metrics=a=>'Net '+usd(value(a)-10000)+' · '+a.closed+' closed · Win rate '+(a.closed?(100*a.wins/a.closed).toFixed(1)+'%':'—')+' · Max drawdown '+(100*a.dd).toFixed(2)+'% · Fees '+usd(a.fees)
 let a,key,market,version=0,busy=0,online=false
@@ -127,7 +127,7 @@ async function cloud(){
  const s=await res.json();health5(s)
  $('trial').textContent=s.trial?'Forward comparison since '+date(s.trial.start)+' · Gaps '+s.trial.gaps+'\n'+report(s.trial.old,s.trial.candidate):'Waiting for first paired run.'
  $('remote').textContent=(Date.now()/1000-s.last>2700?'Delayed · ':'')+s.source+' · '+date(s.last)+' · '+usd(value(s))+' · '+metrics(s)+' · Data gaps '+(s.gaps||0)
- }catch{$('now6').textContent='Cloud snapshot unavailable';$('forward6').textContent='';$('health').textContent='Cloud snapshot unavailable';$('hourlyCloud').textContent='';$('trial').textContent='';$('remote').textContent='Snapshot unavailable. Local accounts operate independently.'}
+ }catch{$('clock8').textContent='Cloud snapshot unavailable';$('live8').textContent='';$('now6').textContent='Cloud snapshot unavailable';$('forward6').textContent='';$('health').textContent='Cloud snapshot unavailable';$('hourlyCloud').textContent='';$('trial').textContent='';$('remote').textContent='Snapshot unavailable. Local accounts operate independently.'}
 }
 function table5(title,list){
  let html='<h3>'+title+'</h3><table><tr><th>Model</th><th>Net</th><th>Closed</th><th>Win rate</th><th>Drawdown</th><th>Fees</th></tr>'
@@ -165,28 +165,33 @@ async function jobCheck(){
  $('job').textContent='Latest job · '+(j.conclusion||j.status)+' · '+j.event+' · '+new Date(j.created_at).toLocaleString()+(sched?' · Scheduled run '+(sched.conclusion||sched.status):' · No scheduled run in recent results')
  }catch{$('job').textContent='Job status unavailable. See Check cloud runs below.'}
 }
-function table6(s){
+function table6(s,lab=false){
  const row=(name,list,dd)=>{
  const total=f=>list.reduce((n,a)=>n+f(a),0),n=total(a=>a.closed)
  return '<tr><td>'+name+'</td><td>'+usd(total(value)-10000)+'</td><td>'+n+'</td><td>'+(n?(100*total(a=>a.wins)/n).toFixed(1)+'%':'—')+'</td><td>'+(100*dd).toFixed(2)+'%</td><td>'+usd(total(a=>a.fees))+'</td></tr>'
  }
- return '<table><tr><th>Model</th><th>Net</th><th>Closed</th><th>Win rate</th><th>Drawdown</th><th>Fees</th></tr>'+row('v0.5',s.base,s.dd)+row('v0.6',[s.pick],s.pick.dd)+s.models.map((a,i)=>row(i?'0.7 Pullback':'0.7 Breakout',[a],a.dd)).join('')+'</table>'
+ const header='<table><tr><th>Model</th><th>Net</th><th>Closed</th><th>Win rate</th><th>Drawdown</th><th>Fees</th></tr>'
+ if(lab)return header+s.models.map((m,i)=>row(['1h fixed','1h trailing','4h fixed','4h trailing'][i],[m],m.dd)).join('')+row('Cash',[account()],0)+'</table>'
+ return header+row('v0.5',s.base,s.dd)+row('v0.6',[s.pick],s.pick.dd)+s.models.map((a,i)=>row(i?'0.7 Pullback':'0.7 Breakout',[a],a.dd)).join('')+'</table>'
 }
 $('range6').onchange=()=>{$('msg6').textContent='';$('result6').textContent=''}
 $('test6').onclick=async()=>{
- const end=Math.floor((Date.now()/1000-90)/3600)*3600-86400*Number($('range6').value)
+ const end=Math.floor((Date.now()/1000-90)/14400)*14400-86400*Number($('range6').value)
  $('test6').disabled=$('range6').disabled=true
  $('result6').textContent=''
  try{
  const series=[]
- for(const sym of assets6)series.push(await hours(sym,2210,end,j=>{$('msg6').textContent='Checking '+sym+' · '+j+' / 2210 hours'}))
- const s=replay7(series)
+ for(const sym of assets6)series.push(await hours(sym,2360,end,j=>{$('msg6').textContent='Checking '+sym+' · '+j+' / 2360 hours'}))
+ const lab=advance8(null,series,true),s=replay7(series.map(rows=>rows.slice(-2210)))
  $('msg6').textContent=date(end-2160*3600)+' – '+date(end)+' · Net after 0.1% per side'
- $('result6').innerHTML=table6(s)
+ $('result6').innerHTML=table6(lab,true)+'<details><summary>Earlier models on the same dates</summary>'+table6(s)+'</details>'
  }catch{$('msg6').textContent='Missing hourly prices. Comparison withheld. Try again later.'}
  finally{$('test6').disabled=$('range6').disabled=false}
 }
 function cloud6(s){
+ const x=s.eight
+ $('clock8').textContent=x?((Date.now()/1000-x.last>16200?'Delayed · ':'')+'Start '+date(x.start)+' · Through '+date(x.last)+' · Gaps '+x.gaps):'Awaiting first 4h snapshot'
+ $('live8').innerHTML=x?table6(x,true):''
  const a=s.seven
  if(!a){$('now6').textContent='Awaiting first three-market update';return}
  $('now6').textContent=(Date.now()/1000-a.last>5400?'Delayed · ':'')+'Started '+date(a.start)+' · Last close '+date(a.last)+' · Gaps '+a.gaps+' · '+a.models.map((m,i)=>(i?'Pullback':'Breakout')+' '+(m.qty?assets6[m.asset]:'in cash')).join(' · ')
