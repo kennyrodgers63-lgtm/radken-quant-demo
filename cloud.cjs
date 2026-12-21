@@ -57,11 +57,14 @@ async function run(){
 }
 run().catch(e=>{console.error(e.message);process.exitCode=1})
 async function scan6(a){
- const {start6,update6}=require('./engine.js')
+ const {start6,update6,start7,update7}=require('./engine.js')
  const end=Math.floor((Date.now()/1000-90)/3600)*3600
- if(a.scan?.last>=end)return
+ if(a.scan?.last>=end&&a.seven?.last>=end)return
  const series=await Promise.all(['BTC','ETH','SOL'].map(sym=>hours(sym,240,end)))
  const scan=a.scan||start6()
  for(let i=scan.last?50:239;i<240;i++)update6(scan,series,i)
  a.scan=scan
+ const seven=a.seven||start7()
+ for(let i=seven.last?50:239;i<240;i++)update7(seven,series,i)
+ a.seven=seven
 }

@@ -192,3 +192,51 @@ function replay6(series){
  mark6(s);return s
 }
 if(typeof module!=='undefined')Object.assign(module.exports,{start6,update6,replay6})
+function start7(){return {...start6(),models:[account(),account()]}}
+function enter7(a,j,p,t,d){
+ const cost=Math.min(a.cash*.10,a.cash*.0015/(d/p+.002))
+ a.asset=j;a.price=a.entry=p;a.cost=cost;a.qty=cost*.999/p
+ a.cash-=cost;a.fees+=cost*.001;a.stop=p-d;a.risk=d;a.opened=t
+ trade(a,'Buy '+assets6[j]);measure(a)
+}
+function model7(a,series,i,mode){
+ const t=series[0][i][0]
+ if(t<=a.last)return
+ const day=Math.floor(t/86400)
+ if(day!==a.day){a.day=day;a.base=value(a);a.locked=false;a.loss=0}
+ a.last=t
+ if(a.qty){
+ const bars=series[a.asset],p=bars[i][1],x=indicators(bars,i)
+ a.price=p
+ const reason=value(a)<=a.base*.97?'Daily limit':p<=a.stop?'Stop':mode===1&&p>=a.entry+2*a.risk?'Target':p<x.slow?'Trend exit':t-a.opened>=72*3600?'Time exit':''
+ if(reason){
+ exitTrade(a,reason)
+ a.next=t+12*3600
+ if(a.loss)a.locked=true
+ }else if(!mode)a.stop=Math.max(a.stop,p-3*x.atr)
+ measure(a);return
+ }
+ if(a.locked||t<(a.next||0))return
+ const options=[]
+ for(let j=0;j<3;j++){
+ const bars=series[j],p=bars[i][1],x=indicators(bars,i),vol=x.atr/p
+ if(!(x.fast>x.slow&&p>x.fast&&vol>=.003&&vol<=.025))continue
+ const signal=mode===0?p>Math.max(...bars.slice(i-48,i).map(r=>r[1]))&&x.volume>=1.2:
+ bars[i-1][1]<=x.fast&&x.rsi>=45&&x.rsi<=65
+ if(signal)options.push({j,p,d:Math.max(.012*p,2.5*x.atr),score:(x.fast-x.slow)/x.atr})
+ }
+ const best=options.sort((a,b)=>b.score-a.score)[0]
+ if(best)enter7(a,best.j,best.p,t,best.d)
+}
+function update7(s,series,i){
+ if(i<50||series[0][i][0]<=s.last)return
+ update6(s,series,i)
+ s.models.forEach((a,k)=>model7(a,series,i,k))
+}
+function replay7(series){
+ const s=start7()
+ for(let i=50;i<series[0].length;i++)update7(s,series,i)
+ for(const a of [...s.base,s.pick,...s.models])exitTrade(a,'End')
+ mark6(s);return s
+}
+if(typeof module!=='undefined')Object.assign(module.exports,{start7,update7,replay7,enter7})
