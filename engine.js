@@ -68,3 +68,78 @@ function compare(bars){
  exitTrade(old,'End');exitTrade(candidate,'End')
  return [old,candidate]
 }
+function hourly(raw,end,n){
+ const map=new Map()
+ for(const row of raw){
+ const [start,l,h,o,c,v]=row.map(Number),t=start+3600
+ if(t>end||t<=end-n*3600)continue
+ if(![start,l,h,o,c,v].every(Number.isFinite)||start%3600||l<=0||h<Math.max(o,c)||l>Math.min(o,c)||v<0)throw Error('Invalid hourly prices')
+ map.set(t,[t,c,h,l,v])
+ }
+ const bars=[...map.values()].sort((a,b)=>a[0]-b[0])
+ if(bars.length!==n||bars.some(([t],i)=>t!==end-(n-1-i)*3600))throw Error('Incomplete hourly history')
+ return bars
+}
+async function hours(symbol,n,end,progress=()=>{}){
+ const all=[]
+ for(let j=0;j<n;j+=275){
+ progress(j,n)
+ const start=end-(n-j)*3600,until=Math.min(end,start+275*3600)
+ const url='https://api.exchange.coinbase.com/products/'+symbol+'-USD/candles?granularity=3600&start='+new Date(start*1000).toISOString()+'&end='+new Date(until*1000).toISOString()
+ for(let trial=0;trial<3;trial++){
+ try{
+ const res=await fetch(url,{signal:AbortSignal.timeout(9000)})
+ if(!res.ok)throw Error('Coinbase '+res.status)
+ all.push(...await res.json());break
+ }catch(e){if(trial===2)throw e;await new Promise(r=>setTimeout(r,1200*(trial+1)))}
+ }
+ }
+ return hourly(all,end,n)
+}
+function indicators(rows,i){
+ const avg=xs=>xs.reduce((a,b)=>a+b,0)/xs.length
+ const prior=rows.slice(i-50,i),prices=prior.map(r=>r[1])
+ let up=0,down=0,tr=0
+ for(let j=i-13;j<=i;j++){
+ const [,c,h,l]=rows[j],prev=rows[j-1][1]
+ up+=Math.max(0,c-prev);down+=Math.max(0,prev-c)
+ tr+=Math.max(h,prev)-Math.min(l,prev)
+ }
+ const v=avg(prior.slice(-20).map(r=>r[4]))
+ return {fast:avg(prices.slice(-20)),slow:avg(prices),high:Math.max(...prices.slice(-20)),rsi:up+down?100*up/(up+down):50,atr:tr/14,volume:v?rows[i][4]/v:0}
+}
+function adaptive(a,rows,i){
+ const [t,p]=rows[i]
+ if(i<50||a.last>=t)return
+ const day=Math.floor(t/86400)
+ if(a.day!==day){a.day=day;a.base=value(a);a.locked=false;a.loss=0}
+ a.last=t;a.price=p
+ const x=indicators(rows,i)
+ a.signals=x
+ const trend=x.fast>x.slow&&p>x.fast,vol=x.atr/p
+ a.regime=!trend?'Weak trend':vol<.002||vol>.03?'Volatility filter':'Uptrend'
+ if(value(a)<=a.base*.97)a.locked=true
+ if(a.locked)exitTrade(a,'Daily limit')
+ else if(a.qty){
+ if(p<=a.stop)exitTrade(a,'ATR stop')
+ else if(p<x.fast)exitTrade(a,'Trend exit')
+ else a.stop=Math.max(a.stop,p-2*x.atr)
+ }else if(a.regime==='Uptrend'&&x.rsi>=52&&x.rsi<=75&&x.volume>=1.15&&p>x.high){
+ const distance=Math.min(.04*p,Math.max(.008*p,2*x.atr))
+ a.cost=Math.min(a.cash*.2,a.cash*.003*p/distance)
+ a.entry=p;a.stop=p-distance;a.qty=a.cost*.999/p;a.cash-=a.cost;a.fees+=a.cost*.001;trade(a,'Buy')
+ }
+ if(a.loss>=1)a.locked=true
+ measure(a)
+}
+function portfolio(){return [account(),account(),account()]}
+function advance(list,rows,i){
+ step(list[0],rows,i);step(list[1],rows,i,true);adaptive(list[2],rows,i)
+}
+function evaluateWindow(rows,start,end){
+ const list=portfolio()
+ for(let i=start;i<end;i++)advance(list,rows,i)
+ list.forEach(a=>exitTrade(a,'End'))
+ return list
+}
+if(typeof module!=='undefined')Object.assign(module.exports,{hours,portfolio,advance,hourly,adaptive,evaluateWindow})
