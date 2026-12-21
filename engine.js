@@ -272,3 +272,56 @@ function advance8(prev,series,replay=false){
  return s
 }
 if(typeof module!=='undefined')Object.assign(module.exports,{advance8,group4})
+function bands9(rows,i){
+ const x=indicators(rows,i),p=rows[i][1],prev=rows[i-1][1]
+ const sd=Math.sqrt(rows.slice(i-20,i).reduce((s,r)=>s+(r[1]-x.fast)**2,0)/20)
+ const low=x.fast-2*sd
+ const regime=x.fast-x.slow>x.atr?'up':x.slow-x.fast>x.atr?'down':'range'
+ return {...x,p,regime,low,rebound:sd>0&&prev<low&&p>=low&&p<x.fast,trend:prev<=x.fast&&p>x.fast&&x.rsi>=45&&x.rsi<=65}
+}
+function order9(a,j,p,t,buy,amount=0){
+ a.price=p;a.last=t
+ if(buy){
+ a.cost=amount;a.cash-=amount;a.qty=amount*.999/(p*1.0005);a.asset=j;a.entry=p;a.opened=t
+ a.fees+=amount-a.qty*p
+ }else{
+ const gross=a.qty*p,net=gross*.9995*.999
+ a.cash+=net;a.fees+=gross-net;a.qty=0;a.closed++;if(net>a.cost)a.wins++
+ a.next=t+43200
+ }
+ measure(a)
+}
+function advance9(old,series,replay=false){
+ const end=series[0].at(-1)[0],s=old||{models:[account(),account(),account()],last:0,start:replay?end-2160*3600:end,gaps:0}
+ const [mean,dyn,hold]=s.models
+ for(let i=50;i<series[0].length;i++){
+ const t=series[0][i][0]
+ if(t<s.start||t<=s.last)continue
+ if(series.some(r=>r[i][0]!==t))throw Error('Alignment')
+ if(s.last&&t-s.last!==3600)s.gaps++
+ const signals=series.map(r=>bands9(r,i))
+ s.regimes=signals.map((x,j)=>assets6[j]+' '+x.regime).join(' · ')
+ const basket=signals.reduce((n,x,j)=>n+x.p/(s.initial?.[j]||x.p),0)/3
+ if(!s.last){s.initial=signals.map(x=>x.p);order9(hold,0,1,t,true,10000)}
+ hold.price=basket;measure(hold)
+ const first=!s.last;s.last=t
+ if(first)continue
+ for(const a of [mean,dyn]){
+ if(a.qty){
+ const x=signals[a.asset];a.price=x.p
+ if(x.p<=a.stop||t-a.opened>=72*3600||(a.follow?x.p<x.slow:x.p>=x.fast))order9(a,a.asset,x.p,t,false)
+ else if(a.follow)a.stop=Math.max(a.stop,x.p-3*x.atr)
+ measure(a);continue
+ }
+ if(t<a.next)continue
+ const best=signals.map((x,j)=>({...x,j})).filter(x=>x.atr>0&&(a===mean?x.rebound:x.regime==='up'?x.trend:x.regime==='range'&&x.rebound)).sort((x,y)=>y.volume-x.volume)[0]
+ if(!best)continue
+ const d=Math.max(.012,2.5*best.atr/best.p)
+ order9(a,best.j,best.p,t,true,a.cash*Math.min(.1,.0015/(d+.003)))
+ a.stop=best.p*(1-d);a.follow=a===dyn&&best.regime==='up'
+ }
+ }
+ if(replay)for(const a of s.models)if(a.qty)order9(a,a.asset,a.price,end,false)
+ return s
+}
+if(typeof module!=='undefined')module.exports.advance9=advance9
