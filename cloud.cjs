@@ -1,10 +1,20 @@
 const {account,step,candles}=require('./engine.js')
 const fs=require('node:fs')
 const {hours,portfolio,advance}=require('./engine.js')
+async function minutes(source){
+ if(source!=='Coinbase')return candles('BTC',source)
+ const end=Math.floor(Date.now()/60000)*60
+ const url='https://api.exchange.coinbase.com/products/BTC-USD/candles?granularity=60&start='+new Date((end-270*60)*1000).toISOString()+'&end='+new Date(end*1000).toISOString()
+ const res=await fetch(url,{signal:AbortSignal.timeout(9000)})
+ if(!res.ok)throw Error('HTTP '+res.status)
+ const raw=await res.json()
+ const bars=require('./engine.js').validate(raw,Date.now()/1000)
+ return {bars,venue:source}
+}
 async function retry(fn){
  for(let i=0;i<3;i++){
- try{return await fn()}catch(e){
- if(i===2)throw e
+ try{return await fn(i)}catch(e){
+ console.warn('Minute fetch',i+1,e.message);if(i===2)throw e
  await new Promise(r=>setTimeout(r,4000*(i+1)))
  }
  }
@@ -23,7 +33,7 @@ async function run(){
  const path='state.json'
  const a=fs.existsSync(path)?JSON.parse(fs.readFileSync(path)):account()
  a.failures=[];try{
- const {bars,venue}=await retry(()=>candles('BTC',a.source))
+ const {bars,venue}=await retry(i=>i===1?candles('BTC',a.source):minutes(a.source))
  a.source=venue
  if(a.last&&a.last<bars[9][0])a.gaps=(a.gaps||0)+1
  if(!a.trial)a.trial={start:bars.at(-1)[0],old:account(),candidate:account(),gaps:0}

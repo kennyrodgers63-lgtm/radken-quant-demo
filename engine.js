@@ -143,3 +143,5 @@ function evaluateWindow(rows,start,end){
  return list
 }
 if(typeof module!=='undefined')Object.assign(module.exports,{hours,portfolio,advance,hourly,adaptive,evaluateWindow})
+
+if(typeof module!=='undefined')module.exports.validate=validate
