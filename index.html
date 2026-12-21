@@ -2,12 +2,12 @@
 <style>body{max-width:920px;margin:5% auto;padding:16px;background:#09161d;color:#ebf4fa;font:16px system-ui}b,small{color:#58e8be}section{background:#11252f;border:1px solid #24404a;border-radius:16px;padding:20px;margin:18px 0;overflow:auto}button{padding:12px;border:0;border-radius:8px;background:#58e8be;font-weight:bold;cursor:pointer}button+button{background:#ffa698}table{width:100%;text-align:right;font:15px monospace}td,th{padding:10px;white-space:nowrap}td:first-child,th:first-child{text-align:left}p,footer{color:#acc2cb;line-height:1.6}svg{width:100%;height:110px}h1{letter-spacing:-1px}</style>
 <style>h2{font-size:clamp(26px,5vw,44px);margin:12px 0}#log{white-space:pre-line;line-height:1.9}summary{cursor:pointer}#quote{font-size:23px}button{margin:4px}section{margin:12px 0}footer{margin:26px 0}</style>
 <style>select{background:#213f50;color:white;padding:10px;border-radius:8px;font-weight:bold}#log{max-height:280px;overflow:auto;font:14px/2 monospace}#stats,#bt,#remote{line-height:1.9}h1{margin:8px 0}small{letter-spacing:2px}body{margin:2% auto}button:disabled{opacity:.5}</style>
-<small>RQ / 0.9 • PAPER TRADING ONLY</small><h1>Radken Quant</h1><section style="border-color:#48ab98"><small>V0.9 / BTC · ETH · SOL</small>
+<small>RQ / 1.0 • PAPER TRADING ONLY</small><h1>Radken Quant</h1><section style="border-color:#48ab98"><small>V1.0 / BTC · ETH · SOL</small>
 <h2 style="font-size:24px">Portfolio lab</h2>
 <p>Strategy comparison · $10,000 each · BTC, ETH and SOL</p><b>Hourly cloud comparison</b><p id=reg9>Waiting for prices</p><div id=live9></div>
 <details><summary>How v0.9 works</summary><p>Mean reversion buys a recovery through the lower Bollinger Band (prior 20 closes, two standard deviations) and exits at the mean. Dynamic uses this in ranges, buys pullbacks in uptrends and skips downtrend entries. Trend requires the 20- and 50-hour averages to differ by more than one ATR. Trend exits trail by three ATRs or sell below the slow average.</p><p>Each starts with $10,000. Strategies hold one position up to 10% of cash, with a volatility stop, 72-hour limit and 12-hour cooldown. Buy and hold invests all funds equally in BTC, ETH and SOL. Exposure differs. Costs include a modeled 0.1% fee and 0.05% adverse slippage per side. Cash earns zero. Historical positions close at the end. Earlier versions use different costs.</p></details><details><summary>Earlier cloud models</summary><b>Cloud comparison · Updated every four hours</b><p id=clock8>Waiting for cloud data…</p><div id=live8></div></details><details><summary>Earlier hourly portfolios</summary><p id=now6>Waiting for cloud prices…</p><div id=forward6></div></details>
-<h3>Historical comparison</h3><select id=range6 aria-label="Portfolio period"><option value="0">Latest 90 days</option><option value="90">Prior 90 days</option><option value="180">Earlier 90 days</option><option value="270">Oldest 90 days</option></select>
-<button id=test6>Compare portfolios</button>
+<h3>Historical comparison</h3><select id=range6 aria-label="Portfolio period"><option value="0">Latest 90 days</option><option value="90">Prior 90 days</option><option value="180">Earlier 90 days</option><option value="270">Days 271–360</option><option value="360">Validation · days 361–450</option></select>
+<button id=test6>Run comparison and audit</button>
 <p id=msg6 role=status></p><div id=result6></div>
 <details><summary>How the portfolios differ</summary>
 <p>Compare the original hourly Pullback with a four-hour version and two variants that replace the fixed profit target with a trailing stop set three average true ranges below the closing price whenever that tightens the stop. Other exit rules and position sizing are unchanged. Each timeframe uses its own bars for indicators. The 72-hour holding limit and 12-hour wait stay in clock hours. Only completed UTC four-hour blocks are processed. Cash earns zero interest. Cloud accounts begin at the first observed boundary.</p><p>Each starts at $10,000. Version 0.5 divides cash equally across BTC, ETH and SOL and can hold three positions. Version 0.6 pools cash and holds at most one. It requires two markets above their rising-trend thresholds (20-hour mean above 50-hour mean, close above the 20-hour mean and positive 24-hour return).</p>
@@ -43,7 +43,7 @@
 <p>Buy with 20% of cash above the previous ten closes. Exit below the prior five-close average, at a 2% loss or a 4% gain. A 3% daily equity decline or three consecutive losses locks trading until the next UTC day. Gaps can exceed stops.</p>
 <p>Both replays start with $10,000 each and use the first 30 minutes for warm-up. The rolling comparison uses up to 240 completed minutes. The optional 24-hour test uses Coinbase minute prices. The cloud comparison starts both strategies together and leaves positions open. The original local and cloud accounts keep using v0.3. The final position is sold at the last close. Net results include a model fee of 0.1% per side. Fills assume the signal close without spread or slippage. Win rate counts profitable exits. Drawdown is the largest percentage fall from peak equity. No real orders or guarantee of returns.</p></details>
 <footer>Aedifica ut Servias · Build to Serve</footer>
-<script src="engine.js?v=09"></script><script>
+<script src="engine.js?v=10"></script><script>
 const $=id=>document.getElementById(id),usd=n=>n.toLocaleString('en-US',{style:'currency',currency:'USD'}),date=t=>new Date(t*1000).toLocaleString()
 const metrics=a=>'Net '+usd(value(a)-10000)+' · '+a.closed+' closed · Win rate '+(a.closed?(100*a.wins/a.closed).toFixed(1)+'%':'—')+' · Max drawdown '+(100*a.dd).toFixed(2)+'% · Fees '+usd(a.fees)
 let a,key,market,version=0,busy=0,online=false
@@ -160,12 +160,30 @@ $('run90').onclick=async()=>{
 }
 async function jobCheck(){
  try{
- const res=await fetch('https://api.github.com/repos/kennyrodgers63-lgtm/radken-quant-demo/actions/workflows/paper.yml/runs?per_page=5',{signal:AbortSignal.timeout(9000)})
+ const res=await fetch('https://api.github.com/repos/kennyrodgers63-lgtm/radken-quant-demo/actions/workflows/paper.yml/runs?per_page=30',{signal:AbortSignal.timeout(9000)})
  const jobs=(await res.json()).workflow_runs
  const j=jobs[0],sched=jobs.find(r=>r.event==='schedule')
  $('job').textContent='Latest job · '+(j.conclusion||j.status)+' · '+j.event+' · '+new Date(j.created_at).toLocaleString()+(sched?' · Scheduled run '+(sched.conclusion||sched.status):' · No scheduled run in recent results')
  }catch{$('job').textContent='Job status unavailable. See Check cloud runs below.'}
 }
+function audit10(s){
+ const trades=s.models.slice(0,2).flatMap((a,i)=>a.ledger.map(r=>({...r,model:i?'Dynamic':'Mean'})))
+ const sum=(list,k)=>list.reduce((v,r)=>v+r[k],0)
+ function group(label,list){
+ if(!list.length)return ''
+ return '<tr>'+[label,list.length,list.filter(r=>r.net<0).length,usd(sum(list,'gross')),usd(sum(list,'costs')),usd(sum(list,'net')),list.filter(r=>r.gross>0&&r.net<=0).length].map(v=>'<td>'+v+'</td>').join('')+'</tr>'
+ }
+ let html='<h3>Trade diagnostics</h3><p>Gross uses the same quantities before simulated fees and slippage. Flips counts profitable trades that lost their profit to costs. Conditions are measured at entry. Small groups can be misleading.</p><table><tr><th>Strategy / condition</th><th>Trades</th><th>Losses</th><th>Gross</th><th>Costs</th><th>Net</th><th>Flips</th></tr>'
+ for(const name of ['Mean','Dynamic']){
+ const list=trades.filter(t=>t.model===name)
+ html+=group(name,list)
+ for(const tag of ['up','range','down'])html+=group(name+' / '+tag,list.filter(t=>t.regime===tag))
+ }
+ html+='</table><h3>Closed trades · worst first</h3><div style="max-height:350px;overflow:auto"><table><tr>'+['Strategy','Asset','Trend','Entry','Exit','Buy','Sell','Reason','Gross','Costs','Net'].map(k=>'<th>'+k+'</th>').join('')+'</tr>'
+ for(const t of trades.sort((x,y)=>x.net-y.net))html+='<tr>'+[t.model,t.symbol,t.regime,date(t.start),date(t.end),usd(t.buy),usd(t.sell),t.reason,usd(t.gross),usd(t.costs),usd(t.net)].map(v=>'<td>'+v+'</td>').join('')+'</tr>'
+ return html+'</table></div>'
+}
+
 function table6(s,lab=false){
  const row=(name,list,dd)=>{
  const total=f=>list.reduce((n,a)=>n+f(a),0),n=total(a=>a.closed)
@@ -186,7 +204,8 @@ $('test6').onclick=async()=>{
  for(const sym of assets6)series.push(await hours(sym,2360,end,j=>{$('msg6').textContent='Checking '+sym+' · '+j+' / 2360 hours'}))
  const lab=advance8(null,series,true),s=replay7(series.map(rows=>rows.slice(-2210)))
  $('msg6').textContent=date(end-2160*3600)+' – '+date(end)+' · v0.9 after fees and slippage'
- $('result6').innerHTML=table6(advance9(null,series,true),9)+'<h3>v0.8 · Fees only</h3>'+table6(lab,true)+'<details><summary>Earlier models on the same dates</summary>'+table6(s)+'</details>'
+ const audited=advance9(null,series,true)
+ $('result6').innerHTML=table6(audited,9)+audit10(audited)+'<h3>v0.8 · Fees only</h3>'+table6(lab,true)+'<details><summary>Earlier models on the same dates</summary>'+table6(s)+'</details>'
  }catch{$('msg6').textContent='Missing hourly prices. Comparison withheld. Try again later.'}
  finally{$('test6').disabled=$('range6').disabled=false}
 }

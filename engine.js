@@ -286,6 +286,10 @@ function order9(a,j,p,t,buy,amount=0){
  a.fees+=amount-a.qty*p
  }else{
  const gross=a.qty*p,net=gross*.9995*.999
+ if(a.ledger){
+ const move=a.qty*(p-a.entry)
+ a.ledger.push({symbol:assets6[j],start:a.opened,end:t,buy:a.entry,sell:p,regime:a.tag,reason:a.reason||'Window end',gross:move,costs:move-(net-a.cost),net:net-a.cost})
+ }
  a.cash+=net;a.fees+=gross-net;a.qty=0;a.closed++;if(net>a.cost)a.wins++
  a.next=t+43200
  }
@@ -294,6 +298,7 @@ function order9(a,j,p,t,buy,amount=0){
 function advance9(old,series,replay=false){
  const end=series[0].at(-1)[0],s=old||{models:[account(),account(),account()],last:0,start:replay?end-2160*3600:end,gaps:0}
  const [mean,dyn,hold]=s.models
+ if(replay){mean.ledger=[];dyn.ledger=[]}
  for(let i=50;i<series[0].length;i++){
  const t=series[0][i][0]
  if(t<s.start||t<=s.last)continue
@@ -309,7 +314,7 @@ function advance9(old,series,replay=false){
  for(const a of [mean,dyn]){
  if(a.qty){
  const x=signals[a.asset];a.price=x.p
- if(x.p<=a.stop||t-a.opened>=72*3600||(a.follow?x.p<x.slow:x.p>=x.fast))order9(a,a.asset,x.p,t,false)
+ if(x.p<=a.stop||t-a.opened>=72*3600||(a.follow?x.p<x.slow:x.p>=x.fast)){a.reason=x.p<=a.stop?'Stop':t-a.opened>=72*3600?'72 hours':a.follow?'Trend exit':'Mean reached';order9(a,a.asset,x.p,t,false)}
  else if(a.follow)a.stop=Math.max(a.stop,x.p-3*x.atr)
  measure(a);continue
  }
@@ -318,7 +323,7 @@ function advance9(old,series,replay=false){
  if(!best)continue
  const d=Math.max(.012,2.5*best.atr/best.p)
  order9(a,best.j,best.p,t,true,a.cash*Math.min(.1,.0015/(d+.003)))
- a.stop=best.p*(1-d);a.follow=a===dyn&&best.regime==='up'
+ a.tag=best.regime;a.reason='';a.stop=best.p*(1-d);a.follow=a===dyn&&best.regime==='up'
  }
  }
  if(replay)for(const a of s.models)if(a.qty)order9(a,a.asset,a.price,end,false)

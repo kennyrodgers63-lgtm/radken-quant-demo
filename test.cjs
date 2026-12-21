@@ -66,3 +66,12 @@ const nine=advance9(null,set,true)
 assert(nine.models[0].cash===10000&&nine.models[1].cash===10000)
 assert(Math.abs(nine.models[2].cash+nine.models[2].fees-10000)<.00001)
 assert(nine.models[2].closed===1)
+const wave=grid.map(([t],i)=>{const p=100+Math.sin(i*.35)*2+(i%27===0?-5:0);return [t,p,p+.2,p-.2,1]})
+const audited=advance9(null,[wave,wave,wave],true)
+assert(audited.models[0].closed>0)
+for(const a of audited.models.slice(0,2)){
+ assert.equal(a.ledger.length,a.closed)
+ assert(Math.abs(a.ledger.reduce((v,r)=>v+r.net,0)-(a.cash-10000))<1e-7)
+ assert(Math.abs(a.ledger.reduce((v,r)=>v+r.costs,0)-a.fees)<1e-7)
+}
+console.log('Ledger matched equity and costs')
