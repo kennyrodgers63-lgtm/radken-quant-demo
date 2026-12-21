@@ -49,6 +49,8 @@ async function run(){
  }catch{a.failures.push('Minute feed')}
  try{await updateHour(a)}catch{a.failures.push('Hourly feed')}
  try{await scan6(a)}catch{a.failures.push('Portfolio feed')}
+ // Extra information only: if it fails or is slow, the accounts above still save.
+ try{await outcomes(a)}catch(e){console.log('::warning::Outcome check not updated: '+e.message)}
  a.checked=Math.floor(Date.now()/1000)
  if(a.failures.length)console.log('::warning::'+a.failures.join(', ')+' unavailable')
  if(a.failures.length===3)throw Error('No fresh feeds')
@@ -56,6 +58,13 @@ async function run(){
  console.log('BTC paper account updated',a.source,a.last)
 }
 run().catch(e=>{console.error(e.message);process.exitCode=1})
+async function outcomes(a){
+ const {panel10,hours10}=require('./engine.js'),end=Math.floor((Date.now()/1000-90)/3600)*3600,deadline=Date.now()+60000
+ if(a.ten?.last>=end)return
+ const series=[]
+ for(const sym of ['BTC','ETH','SOL'])series.push(await hours(sym,hours10,end,()=>{if(Date.now()>deadline)throw Error('took too long')}))
+ a.ten=panel10(series)
+}
 async function scan6(a){
  const {start6,update6,start7,update7,advance8}=require('./engine.js')
  const end=Math.floor((Date.now()/1000-90)/3600)*3600

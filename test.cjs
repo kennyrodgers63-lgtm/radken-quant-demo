@@ -75,3 +75,35 @@ for(const a of audited.models.slice(0,2)){
  assert(Math.abs(a.ledger.reduce((v,r)=>v+r.costs,0)-a.fees)<1e-7)
 }
 console.log('Ledger matched equity and costs')
+const {replay10,expect10}=require('./engine.js')
+// Same machinery, opposite markets: dips that recover should be bought, dips that keep falling should not.
+const market=recover=>{let p=100;return Array.from({length:3000},(_,i)=>{const k=i%60
+ if(k===0)p=100
+ if(k===40)p=95;else if(k===41)p=98;else if(k>41)p=recover?Math.min(100,p+.5):p-.6
+ else if(k<40)p=100+(i%2?.3:-.3)
+ return [3600*(i+1),p,p+.2,p-.2,1]})}
+const from10=2000*3600,good=market(true),bad=market(false)
+const yes=replay10([good,good,good],from10),no=replay10([bad,bad,bad],from10),blind=replay10([bad,bad,bad],from10,false)
+assert(yes.account.closed>0&&yes.account.wins===yes.account.closed)
+assert(no.account.closed===0&&no.skipped.length>0&&no.account.cash===10000)
+assert(blind.account.closed>0&&value(blind.account)<10000)
+// Too little evidence, or evidence from the future, never allows a trade.
+const win=n=>Array.from({length:n},(_,i)=>({end:3600*(i+1),regime:'range',net:.01+i*1e-5}))
+assert.equal(expect10(win(19),1e6,'range').ok,false)
+assert.equal(expect10(win(40),1e6,'range').ok,true)
+assert.equal(expect10(win(40),3600*10,'range').ok,false)
+console.log('Outcome check buys good setups, skips bad ones and ignores the future')
+// With the check off, the replay must equal the live strategies trade for trade.
+const swing=s=>grid.map(([t],i)=>{const p=100+i*.01*s+4*Math.sin(i/37+s)+2*Math.sin(i/5.3)+(i%53===0?-4:0);return [t,p,p+.4,p-.4,1+i%3]})
+const mixed=[swing(1),swing(2),swing(3)],live9=advance9(null,mixed,true)
+for(const k of [0,1]){
+ const same=replay10(mixed,mixed[0].at(-1)[0]-2160*3600,false,k===1).account
+ assert(same.closed>0);assert.deepEqual(same.ledger,live9.models[k].ledger)
+}
+console.log('Outcome replay matches Mean reversion and Dynamic exactly')
+// The panel must report the decision made at the time, and never store non-numbers.
+const {panel10}=require('./engine.js'),shown=panel10([good,good,good]),refused=panel10([bad,bad,bad])
+assert(shown.strategies[0].length>0&&shown.strategies[0].every(s=>s.ok&&s.net>0))
+assert(refused.strategies[0].length>0&&refused.strategies[0].every(s=>!s.ok))
+assert.deepEqual(shown,JSON.parse(JSON.stringify(shown)))
+console.log('Outcome panel passed')

@@ -295,6 +295,9 @@ function order9(a,j,p,t,buy,amount=0){
  }
  measure(a)
 }
+const signal9=(x,dynamic)=>x.atr>0&&(!dynamic?x.rebound:x.regime==='up'?x.trend:x.regime==='range'&&x.rebound)
+const stop9=x=>Math.max(.012,2.5*x.atr/x.p)
+function exit9(a,x,t){return x.p<=a.stop?'Stop':t-a.opened>=72*3600?'72 hours':(a.follow?x.p<x.slow:x.p>=x.fast)?a.follow?'Trend exit':'Mean reached':''}
 function advance9(old,series,replay=false){
  const end=series[0].at(-1)[0],s=old||{models:[account(),account(),account()],last:0,start:replay?end-2160*3600:end,gaps:0}
  const [mean,dyn,hold]=s.models
@@ -314,14 +317,15 @@ function advance9(old,series,replay=false){
  for(const a of [mean,dyn]){
  if(a.qty){
  const x=signals[a.asset];a.price=x.p
- if(x.p<=a.stop||t-a.opened>=72*3600||(a.follow?x.p<x.slow:x.p>=x.fast)){a.reason=x.p<=a.stop?'Stop':t-a.opened>=72*3600?'72 hours':a.follow?'Trend exit':'Mean reached';order9(a,a.asset,x.p,t,false)}
+ const reason=exit9(a,x,t)
+ if(reason){a.reason=reason;order9(a,a.asset,x.p,t,false)}
  else if(a.follow)a.stop=Math.max(a.stop,x.p-3*x.atr)
  measure(a);continue
  }
  if(t<a.next)continue
- const best=signals.map((x,j)=>({...x,j})).filter(x=>x.atr>0&&(a===mean?x.rebound:x.regime==='up'?x.trend:x.regime==='range'&&x.rebound)).sort((x,y)=>y.volume-x.volume)[0]
+ const best=signals.map((x,j)=>({...x,j})).filter(x=>signal9(x,a===dyn)).sort((x,y)=>y.volume-x.volume)[0]
  if(!best)continue
- const d=Math.max(.012,2.5*best.atr/best.p)
+ const d=stop9(best)
  order9(a,best.j,best.p,t,true,a.cash*Math.min(.1,.0015/(d+.003)))
  a.tag=best.regime;a.reason='';a.stop=best.p*(1-d);a.follow=a===dyn&&best.regime==='up'
  }
@@ -330,3 +334,71 @@ function advance9(old,series,replay=false){
  return s
 }
 if(typeof module!=='undefined')module.exports.advance9=advance9
+
+// v1.1 outcome check: before buying, look at how similar finished setups ended after costs.
+const check10={days:180,min:20}
+function setups10(series,signals,dynamic=false){
+ const done=[];done.open=[]
+ series.forEach((rows,j)=>{
+ let open=null
+ for(let i=50;i<rows.length;i++){
+ const t=rows[i][0],x=signals[j][i]
+ if(open){if(exit9(open,x,t)){done.push({j,regime:open.regime,start:open.opened,end:t,net:x.p*.9995*.999*.999/(open.entry*1.0005)-1});open=null}else if(open.follow)open.stop=Math.max(open.stop,x.p-3*x.atr)}
+ else if(signal9(x,dynamic))open={entry:x.p,stop:x.p*(1-stop9(x)),opened:t,regime:x.regime,follow:dynamic&&x.regime==='up'}
+ }
+ if(open)done.open.push({j,regime:open.regime,start:open.opened})
+ })
+ return done.sort((a,b)=>a.end-b.end)
+}
+function expect10(done,t,regime){
+ // Only setups that had already closed by now. Never the future.
+ const known=done.filter(d=>d.end<=t&&d.end>t-check10.days*86400),same=known.filter(d=>d.regime===regime)
+ const used=same.length>=check10.min?same:known,n=used.length
+ if(n<check10.min)return {n,ok:false,why:'Not enough history'}
+ const avg=used.reduce((s,d)=>s+d.net,0)/n,sd=Math.sqrt(used.reduce((s,d)=>s+(d.net-avg)**2,0)/(n-1))
+ const margin=sd/Math.sqrt(n),ok=avg-margin>0
+ return {n,avg,margin,win:used.filter(d=>d.net>0).length/n,ok,why:ok?'Expected gain':avg>0?'Too close to call':'Expected loss'}
+}
+// Replays Mean reversion or Dynamic with the check. Rows before start are history only.
+function replay10(series,start,checked=true,dynamic=false){
+ const a=account(),skipped=[],signals=series.map(rows=>rows.map((_,i)=>i<50?null:bands9(rows,i))),done=setups10(series,signals,dynamic)
+ a.ledger=[]
+ for(let i=50;i<series[0].length;i++){
+ const t=series[0][i][0]
+ if(series.some(r=>r[i][0]!==t))throw Error('Alignment')
+ if(t<=start)continue
+ const now=signals.map(s=>s[i])
+ if(a.qty){
+ const x=now[a.asset];a.price=x.p
+ const reason=exit9(a,x,t)
+ if(reason){a.reason=reason;order9(a,a.asset,x.p,t,false)}
+ else if(a.follow)a.stop=Math.max(a.stop,x.p-3*x.atr)
+ measure(a);continue
+ }
+ if(t<a.next)continue
+ const best=now.map((x,j)=>({...x,j})).filter(x=>signal9(x,dynamic)).sort((x,y)=>y.volume-x.volume)[0]
+ if(!best)continue
+ const view=expect10(done,t,best.regime)
+ if(checked&&!view.ok){skipped.push({t,symbol:assets6[best.j],...view});continue}
+ const d=stop9(best)
+ order9(a,best.j,best.p,t,true,a.cash*Math.min(.1,.0015/(d+.003)))
+ a.tag=best.regime;a.reason='';a.stop=best.p*(1-d);a.follow=dynamic&&best.regime==='up'
+ }
+ if(a.qty)order9(a,a.asset,a.price,series[0].at(-1)[0],false)
+ return {account:a,skipped,done}
+}
+// Every buy signal of the last 30 days: what the check decided then, and how the trade ended.
+const hours10=5160
+function panel10(series){
+ const last=series[0].at(-1)[0],signals=series.map(rows=>rows.map((_,i)=>i<50?null:bands9(rows,i)))
+ if(series.some(rows=>rows.length!==series[0].length||rows.at(-1)[0]!==last))throw Error('Alignment')
+ const round=n=>Math.round(n*1e6)/1e6
+ return {last,strategies:[false,true].map(dynamic=>{
+ const done=setups10(series,signals,dynamic)
+ return [...done,...done.open].filter(s=>s.start>last-30*86400).sort((a,b)=>b.start-a.start).map(s=>{
+ const v=expect10(done,s.start,s.regime)
+ return {t:s.start,symbol:assets6[s.j],regime:s.regime,n:v.n,ok:v.ok,why:v.why,...(v.avg===undefined?{}:{avg:round(v.avg),margin:round(v.margin),win:round(v.win)}),...(s.net===undefined?{}:{net:round(s.net)})}
+ })
+ })}
+}
+if(typeof module!=='undefined')Object.assign(module.exports,{panel10,hours10,setups10,expect10,replay10,bands9})

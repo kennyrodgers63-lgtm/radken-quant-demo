@@ -101,6 +101,13 @@ th:first-child,td:first-child{text-align:left}
 .lane .down{right:calc(50% + 1px);background:var(--loss)}
 .race th.track{height:auto;text-align:center}
 
+.verdictline{font-size:20px;line-height:1.4;font-weight:600;max-width:52ch;margin-top:22px;text-wrap:pretty}
+.verdictline:empty{display:none}
+.checks{margin-bottom:12px}
+.checks td b{font-weight:650}
+.checks small{color:var(--soft);font-size:14px;font-weight:400}
+.checks td:nth-child(5){text-align:left}.checks th:nth-child(5){text-align:left;padding-left:34px}.checks td:nth-child(5){padding-left:34px}
+
 details{border-top:1px solid var(--rule)}
 details:last-of-type{border-bottom:1px solid var(--rule)}
 h2+details,h3+details,.scroll+details{margin-top:24px}
@@ -131,5 +138,13 @@ footer{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;color:
   .race .track{order:2;grid-column:1/-1;width:auto;height:auto;padding:0}
   .race td.m{order:3}
   .race td.m::before{content:attr(data-k);display:block;color:var(--soft);font-size:13px}
+  .checks table,.checks tbody{display:block}
+  .checks thead{display:none}
+  .checks tr{display:grid;grid-template-columns:1fr 1fr;gap:8px 16px;padding:14px;border-bottom:1px solid var(--rule)}
+  .checks td,.checks td:nth-child(5){display:block;border:0;padding:0;text-align:left;white-space:normal}
+  .checks td::before{content:attr(data-k);display:block;color:var(--soft);font-size:13px;font-weight:400}
+  .checks td:first-child,.checks td:nth-child(5){grid-column:1/-1}
+  .checks td:nth-child(5){order:1}
+  .checks td:first-child::before{display:none}
   .lane{height:30px;margin:6px 0}.lane i{top:8px;height:14px}.lane::before{bottom:0}
 }

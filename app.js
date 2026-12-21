@@ -120,6 +120,7 @@ async function cloud(){
  $('trial').innerHTML=s.trial?report(s.trial.old,s.trial.candidate,true)+'<p class="note">Running since '+date(s.trial.start)+', '+gaps(s.trial.gaps)+'.</p>':'<p class="note">Waiting for the first paired run.</p>'
  $('remote').innerHTML=facts([['Balance',usd(value(s))],...metrics(s)])+'<p class="note">'+(Date.now()/1000-s.last>2700?'Delayed. ':'')+s.source+' prices to '+date(s.last)+', '+gaps(s.gaps||0)+'.</p>'
  }catch{
+ checks=null;showChecks();$('checknote').textContent='Cloud results could not be loaded. We retry every two minutes.'
  for(const id of ['regimes','live9','live8','forward6','trial','remote','hourlyCloud'])$(id).textContent=''
  for(const id of ['reg9','clock8','now6'])$(id).textContent='Cloud results could not be loaded. We retry every two minutes.'
  $('health').textContent='Cloud results could not be loaded. Your practice account is not affected.'
@@ -213,12 +214,30 @@ function cloud6(s){
  $('forward6').innerHTML=a?table6(a,false,true):''
 }
 
-function health5(s){cloud6(s);
+function health5(s){cloud6(s);checks=s.ten||null;showChecks()
  const now=Date.now()/1000,age=Math.floor((now-s.last)/60)
  $('health').textContent=(age>30?'Delayed: minute':'Minute')+' prices are '+(age<120?age+' minutes':Math.floor(age/60)+' hours')+' old.'+(s.failures?.length?' Unavailable in the last run: '+s.failures.join(', ').toLowerCase()+'.':'')
  const h=s.hour
  $('hourlyCloud').innerHTML=h?table5('Bitcoin, hourly',h.accounts,true)+'<p class="note">'+(now-h.last>5400?'Delayed. ':'')+'Running since '+date(h.start)+'. Prices to '+date(h.last)+', '+gaps(h.gaps)+'. Latest v0.5 reading: '+signal5(h.accounts[2])+'.</p>':'<p class="note">Waiting for the first hourly update.</p>'
 }
+
+// Outcome check: what it decided at each signal, next to what happened afterwards.
+let checks=null,checkView=0
+const pct=n=>(n>=.00005?'+':'')+(100*(Math.abs(n)<.00005?0:n)).toFixed(2)+'%'
+const reasons={'Expected loss':'similar trades lost money on average','Too close to call':'the average gain is within the margin of error','Not enough history':'fewer than 20 similar trades to go on','Expected gain':'similar trades made a clear gain'}
+function showChecks(){
+ for(const b of document.querySelectorAll('[data-check]'))b.setAttribute('aria-pressed',+b.dataset.check===checkView)
+ $('checksum').textContent=$('checklist').textContent=''
+ if(!checks){$('checknote').textContent='Waiting for the first outcome check.';return}
+ const list=checks.strategies[checkView],skipped=list.filter(s=>!s.ok),ended=skipped.filter(s=>s.net!==undefined),won=ended.filter(s=>s.net>0).length
+ const mean=ended.reduce((n,s)=>n+s.net,0)/ended.length,count=(n,word)=>n+' '+word+(n===1?'':'s')
+ $('checksum').textContent=!list.length?'No buy signals in the last 30 days.':count(list.length,'buy signal')+' in the last 30 days. The check would have bought '+(list.length-skipped.length||'none')+' and skipped '+(skipped.length||'none')+'.'+(ended.length?' The skipped ones that have finished '+(Math.abs(mean)<.00005?'broke even':(mean<0?'lost ':'made ')+pct(Math.abs(mean)).slice(1))+' on average, and '+won+' of '+ended.length+' would have won.':'')
+ if(list.length)$('checklist').innerHTML='<div class="scroll tall checks" tabindex="0" role="region" aria-label="Buy signals and decisions"><table><thead><tr><th>Buy signal</th><th>Trend</th><th>Similar trades</th><th>Expected result</th><th>Decision</th><th>What happened</th></tr></thead><tbody>'+list.map(s=>
+ '<tr><td><b>'+names[s.symbol]+'</b> <small>'+date(s.t)+'</small></td><td data-k="Trend">'+trends[s.regime]+'</td><td data-k="Similar trades">'+s.n+(s.win===undefined?'':', '+(100*s.win).toFixed(0)+'% won')+'</td><td data-k="Expected result" class="'+(s.avg===undefined?'':tone(s.avg*100))+'">'+(s.avg===undefined?'—':pct(s.avg)+' <small>± '+(100*s.margin).toFixed(2)+'</small>')+'</td><td data-k="Decision"><b>'+(s.ok?'Buy':'Skip')+'</b>, '+reasons[s.why]+'</td><td data-k="What happened" class="'+(s.net===undefined?'':tone(s.net*100))+'">'+(s.net===undefined?'Not finished':pct(s.net))+'</td></tr>').join('')+'</tbody></table></div>'
+ $('checknote').textContent=(Date.now()/1000-checks.last>7200?'Delayed. ':'')+'Checked against prices to '+date(checks.last)+'. Results are percentages of the amount traded, after costs. The accounts above do not follow this check yet.'
+}
+for(const b of document.querySelectorAll('[data-check]'))b.onclick=()=>{checkView=+b.dataset.check;showChecks()}
+showChecks()
 
 function openView(){
  const id=['market','strategies','backtests','guide'].find(v=>'#'+v===location.hash)||'market'
