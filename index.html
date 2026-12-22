@@ -7,7 +7,7 @@
 <meta name="description" content="Paper trading lab for Bitcoin, Ethereum and Solana strategies. No real money.">
 <meta name="theme-color" content="#12274a">
 <link rel="preload" href="archivo.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="styles.css?v=12">
+<link rel="stylesheet" href="styles.css?v=13">
 </head>
 <body>
 <header>
@@ -39,9 +39,7 @@
         <p id="move"></p>
       </div>
       <figure id="chart">
-        <p id="triggerLabel"></p>
         <svg viewBox="0 0 800 240" preserveAspectRatio="none" role="img" aria-label="Closing price for each of the last 60 minutes">
-          <line id="trigger" x1="0" x2="800" vector-effect="non-scaling-stroke"/>
           <polyline id="line" vector-effect="non-scaling-stroke"/>
           <line id="cursor" y1="0" y2="240" vector-effect="non-scaling-stroke"/>
         </svg>
@@ -50,41 +48,37 @@
     </div>
   </div>
 
-  <div class="wrap account">
-    <section aria-labelledby="acct">
-      <h3 id="acct">Your practice account</h3>
-      <p id="balance" class="figure"></p>
-      <p id="status" class="state"></p>
-      <div class="actions"><button id="toggle" class="primary">Pause</button><button id="stop" class="quiet">Close at last price and pause</button></div>
-      <p id="saved" class="note"></p>
-    </section>
-    <section aria-labelledby="posn">
-      <h3 id="posn">Open position</h3>
-      <div id="position"></div>
-      <h3>Results so far</h3>
-      <dl id="stats" class="facts"></dl>
-    </section>
-  </div>
-
-  <section class="wrap" aria-labelledby="hist">
-    <h3 id="hist">Trades</h3>
-    <div id="log" class="scroll tall" tabindex="0" role="region" aria-label="Trade history"></div>
+  <section class="wrap">
+    <h2 id="saytitle">What the rules say</h2>
+    <p class="lead">These four slow rules look only at the daily closing price, so they ignore the minute-by-minute noise in the chart above.</p>
+    <div id="says"></div>
+    <p id="saynote" class="note" role="status">Waiting for the rules.</p>
   </section>
 </div>
 
 <!-- STRATEGIES -->
 <div class="view" id="view-strategies" hidden>
   <section class="wrap">
-    <h2>Which strategy is ahead?</h2>
-    <p class="lead">Two strategies run in the cloud against simply buying and holding, or staying in cash. All four start from $10,000 and use the same Bitcoin, Ethereum and Solana prices. Results are after modeled fees and slippage.</p>
-    <div id="regimes" class="regimes"></div>
-    <div id="live9"></div>
-    <p id="reg9" class="note" role="status">Waiting for prices</p>
+    <h2>Which rule is ahead?</h2>
+    <p class="lead">Four slow rules trade Bitcoin, Ethereum and Solana with pretend money, against simply buying and holding or staying in cash. Each starts from $10,000, split equally between the coins. Results are after modeled fees and slippage.</p>
+    <div id="slow"></div>
+    <p id="slownote" class="note" role="status">Waiting for prices</p>
+    <details><summary>Closed trades</summary><div id="slowtrades"></div></details>
+  </section>
+
+  <section class="wrap">
+    <h2>Retired rules</h2>
+    <p class="lead">These lost money when tested on real prices after costs, so they were stopped on 22 December 2026. They traded often, and small wins could not cover the losses and fees.</p>
+    <div class="scroll"><table>
+      <thead><tr><th>Rule</th><th>Result</th><th>Trades</th><th>Tested on</th></tr></thead>
+      <tbody id="retired"></tbody>
+    </table></div>
+    <p class="note">Results are the change from $10,000. The 450-day results add up five separate 90-day tests, each starting from $10,000. The minute results are for Bitcoin; Ethereum and Solana were similar.</p>
   </section>
 
   <section class="wrap">
     <h2>Would it trade?</h2>
-    <p class="lead">A buy signal isn’t enough. The outcome check looks at how similar trades ended over the previous 180 days, takes off fees and slippage, and says buy only when the average result is clearly positive.</p>
+    <p class="lead">The outcome check is how the losing hourly rules were caught. For every buy signal, it looks at how similar trades ended over the previous 180 days, takes off fees and slippage, and says buy only when the average result is clearly positive.</p>
     <div class="pairs onpaper" id="checkpick" role="group" aria-label="Strategy to check"><button data-check="0">Mean reversion</button><button data-check="1">Dynamic</button></div>
     <p id="checksum" class="verdictline" role="status"></p>
     <div id="checklist"></div>
@@ -98,20 +92,20 @@
     <p><a href="https://github.com/kennyrodgers63-lgtm/radken-quant-demo/actions">See every cloud run on GitHub</a></p>
   </section>
 
-  <section class="wrap">
-    <h2>Earlier versions still running</h2>
-    <details><summary>v0.8, one-hour and four-hour pullbacks</summary><div id="live8"></div><p id="clock8" class="note">Waiting for cloud data…</p></details>
-    <details><summary>v0.5 to v0.7, three-market portfolios</summary><div id="forward6"></div><p id="now6" class="note">Waiting for cloud prices…</p></details>
-    <details><summary>v0.3 to v0.5, Bitcoin every hour</summary><div id="hourlyCloud"></div></details>
-    <details><summary>v0.3 and v0.4, Bitcoin every minute</summary><div id="trial"></div></details>
-    <details><summary>Original v0.3 cloud account</summary><div id="remote"></div></details>
-  </section>
 </div>
 
 <!-- BACKTESTS -->
 <div class="view" id="view-backtests" hidden>
   <section class="wrap">
-    <h2>Test every strategy on past prices</h2>
+    <h2>Test the slow rules</h2>
+    <p class="lead">Replays the four rules on real daily prices, starting on the date you pick. They were chosen using 2017 to 2021, so 2022 onwards is the fair test.</p>
+    <div class="actions"><select id="since" aria-label="Start of the slow rule test"><option value="2022">From January 2022</option><option value="2023">From January 2023</option><option value="2024">From January 2024</option><option value="2025">From January 2025</option><option value="2026">From January 2026</option></select>
+    <button id="runslow" class="primary">Test slow rules</button></div>
+    <p id="slowmsg" class="note" role="status"></p><div id="slowresult"></div>
+  </section>
+
+  <section class="wrap">
+    <h2>Retired rules: three markets</h2>
     <p class="lead">Replays 90 days of hourly prices for all three markets, then lists every trade so you can see where money was made or lost.</p>
     <div class="actions"><select id="range6" aria-label="Period for the portfolio test"><option value="0">Latest 90 days</option><option value="90">Prior 90 days</option><option value="180">Earlier 90 days</option><option value="270">Days 271–360</option><option value="360">Validation, days 361–450</option></select>
     <button id="test6" class="primary">Run comparison and audit</button></div>
@@ -119,7 +113,7 @@
   </section>
 
   <section class="wrap">
-    <h2>Test one market</h2>
+    <h2>Retired rules: one market</h2>
     <p class="lead">These use the market you select here, which is also the one shown on the Market page.</p>
     <div class="pairs onpaper" id="pairs2" role="group" aria-label="Market to test">
       <button data-pair="BTC">Bitcoin</button><button data-pair="ETH">Ethereum</button><button data-pair="SOL">Solana</button>
@@ -149,18 +143,24 @@
     <p>Radken Quant tests trading rules against real prices with pretend money. No real orders are placed and there is no guarantee of returns. A small sample or a profitable replay cannot establish future performance.</p>
 
     <h3>Reading the results</h3>
-    <p>Bars show how far each strategy has moved from its $10,000 start: right for a gain, left for a loss. Win rate counts profitable exits. Drawdown is the largest percentage fall from peak equity.</p>
+    <p>Bars show how far each rule has moved from its $10,000 start: right for a gain, left for a loss. Win rate counts profitable exits. Drawdown is the largest percentage fall from peak equity.</p>
 
-    <h3>Your practice account</h3>
-    <p>Each market starts with its own $10,000 virtual account. Only the selected account runs, and only while this page is open. Use one tab. This browser stores balances, totals and up to 500 recent trades per market. Clearing site data removes them. Version 0.2 did not save sessions.</p>
-    <p>Every 20 seconds we check for a new one-minute close. Missed minutes are skipped.</p>
-    <p>It buys with 20% of cash above the previous ten closes. It exits below the prior five-close average, at a 2% loss or a 4% gain. A 3% daily equity decline or three consecutive losses locks trading until the next UTC day. Prices can jump past stops.</p>
+    <h3>The slow rules</h3>
+    <p>Each rule splits its account equally between Bitcoin, Ethereum and Solana, and treats each third separately. It either holds the coin or sits in cash. The weekly rules decide after the Sunday close, UTC. The breakout rule decides after every daily close.</p>
+    <p><b>20-week trend</b> holds a coin while its price is above its average of the last 140 days.</p>
+    <p><b>20-week trend, sized by risk</b> does the same but buys less when the price has been swinging wildly. It aims for swings of 50% a year.</p>
+    <p><b>4-week momentum</b> holds a coin that is worth more than it was 28 days ago.</p>
+    <p><b>55-day breakout</b> buys when the price closes above its previous 55 closes and sells when it closes below its previous 20.</p>
 
-    <h3>The cloud accounts</h3>
-    <p>The public cloud simulation is separate from your browser and your controls do not affect it. It processes available closed minutes in batches scheduled every 15 minutes, and delays are possible. The minute comparison starts both strategies together and leaves positions open. The original local and cloud accounts keep using v0.3.</p>
+    <h3>How they were chosen</h3>
+    <p>Fifteen rules were tested on daily Coinbase prices. To pass, a rule had to make money, fall less than buy and hold and earn more for its risk, both in 2017 to 2021 and again in 2022 to December 2026. It also had to stay profitable with costs of 0.65% per side. Five passed. Each was then tested with its settings changed by up to half and on every weekday, and one more was dropped by the outcome check.</p>
+    <p>Expect long losing spells. In the 2022 to 2026 test these rules fell between 38% and 55% from their peaks, all four lost money in 2022 and in 2026, and a handful of large wins made most of the profit. Choosing the best of fifteen also flatters the results, which is why they are now being tested on new prices.</p>
 
-    <h3>The strategies</h3>
-    <details><summary>v0.9, the current comparison</summary>
+    <h3>The cloud test</h3>
+    <p>The test runs in the cloud and does not need this page open. It works from completed daily prices, so if a run is late it catches up exactly. Costs include a modeled 0.1% fee and 0.05% slippage per side. Cash earns nothing.</p>
+
+    <h3>The retired rules</h3>
+    <details><summary>v0.9, Mean reversion and Dynamic</summary>
     <p>Mean reversion buys a recovery through the lower Bollinger Band (prior 20 closes, two standard deviations) and exits at the mean. Dynamic uses this in ranges, buys pullbacks in uptrends and skips downtrend entries. Trend requires the 20- and 50-hour averages to differ by more than one ATR. Trend exits trail by three ATRs or sell below the slow average.</p>
     <p>Each starts with $10,000. Strategies hold one position up to 10% of cash, with a volatility stop, 72-hour limit and 12-hour cooldown. Buy and hold invests all funds equally in BTC, ETH and SOL. Exposure differs. Costs include a modeled 0.1% fee and 0.05% adverse slippage per side. Cash earns zero. Historical positions close at the end. Earlier versions use different costs.</p></details>
 
@@ -179,22 +179,25 @@
     <p>Buys a 20-hour closing breakout when the prior 20-hour mean exceeds the 50-hour mean, 14-hour RSI is 52–75, volume is at least 1.15 times the prior 20-hour mean and 14-hour average true range (ATR) is 0.2–3% of price. RSI and ATR use simple averages.</p>
     <p>Starts the stop two ATRs below entry, bounded to 0.8–4%, and trails it at two ATRs. Exits at a close below the fast mean or at or below the stop. Sizes for 0.3% planned price risk, capped at 20% exposure. One loss pauses entries until the next UTC day. Gaps and fees can increase losses.</p></details>
 
+    <details><summary>v0.3, the original minute rule</summary>
+    <p>Bought with 20% of cash above the previous ten one-minute closes. It sold below the prior five-close average, at a 2% loss or a 4% gain. A 3% daily equity decline or three losses in a row stopped it until the next UTC day.</p></details>
+
     <details><summary>v0.4, filtered minute breakout</summary>
     <p>Requires a new 30-minute closing high, a 10-minute average above the 30-minute average and at least 0.4% recovery from the previous 30-minute low. It waits 15 minutes after selling and uses a 15-close trend exit. After one losing exit it pauses until the next UTC day. The same position size, stops, targets, equity limit and fees apply as v0.3. Zero trades means it stayed in cash.</p></details>
 
     <h3>The outcome check</h3>
     <p>For each buy signal, the check gathers similar signals that had already finished in the previous 180 days, across all three markets. It uses those from the same market trend when there are at least 20, otherwise all of them. With fewer than 20 it always skips.</p>
-    <p>It works out the average result after a 0.1% fee and 0.05% slippage per side, then takes off one standard error as a safety margin. It buys only if what is left is above zero. It cannot see the future, and a skipped trade can still turn out to be a winner. The cloud accounts do not follow the check yet, so you can compare its verdict with what the strategies really did.</p>
+    <p>It works out the average result after a 0.1% fee and 0.05% slippage per side, then takes off one standard error as a safety margin. It buys only if what is left is above zero. It cannot see the future, and a skipped trade can still turn out to be a winner.</p>
 
-    <h3>How the tests are run</h3>
-    <p>Hourly tests of v0.3 to v0.8 use Coinbase hourly closes, 50 warm-up hours and a 0.1% fee per side, with no spread or slippage. Versions 0.3 and 0.4 use hours there instead of minutes. Historical tests sell at the final close. The cloud test holds positions across updates.</p>
+    <h3>How the retired rules are tested</h3>
+    <p>Hourly tests of v0.3 to v0.8 use Coinbase hourly closes, 50 warm-up hours and a 0.1% fee per side, with no spread or slippage. Versions 0.3 and 0.4 use hours there instead of minutes. Historical tests sell at the final close.</p>
     <p>Minute replays start with $10,000 each, use the first 30 minutes for warm-up and sell any final position at the last close. The recent comparison uses up to 240 completed minutes. Net results include a modeled 0.1% fee per side. Fills assume the signal close without spread or slippage.</p>
   </section>
 </div>
 </main>
 
-<footer class="wrap"><p>Aedifica ut Servias. Build to Serve.</p><p>Version 1.1</p></footer>
-<script src="engine.js?v=11"></script>
-<script src="app.js?v=12"></script>
+<footer class="wrap"><p>Aedifica ut Servias. Build to Serve.</p><p>Version 1.2</p></footer>
+<script src="engine.js?v=12"></script>
+<script src="app.js?v=13"></script>
 </body>
 </html>

@@ -7,9 +7,6 @@ const date=t=>new Date(t*1000).toLocaleString('en-GB',{day:'numeric',month:'shor
 const clock=t=>new Date(t*1000).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})
 const names={BTC:'Bitcoin',ETH:'Ethereum',SOL:'Solana'}
 const gaps=n=>n?n+(n===1?' gap':' gaps')+' in the data':'no gaps in the data'
-const items=list=>list.map(([k,v,c])=>'<div><dt>'+k+'</dt><dd class="'+(c||'')+'">'+v+'</dd></div>').join('')
-const facts=list=>'<dl class="facts">'+items(list)+'</dl>'
-const metrics=a=>[['Net result',signed(value(a)-10000),tone(value(a)-10000)],['Closed trades',a.closed],['Win rate',a.closed?(100*a.wins/a.closed).toFixed(1)+'%':'—'],['Max drawdown',(100*a.dd).toFixed(2)+'%'],['Fees',usd(a.fees)]]
 // Every comparison uses this table. Bars share one scale and start from the $10,000 line.
 function race(rows,cost='Fees'){
  const most=Math.max(1,...rows.map(r=>Math.abs(r.net)))
@@ -18,22 +15,7 @@ function race(rows,cost='Fees'){
  [['Closed',r.closed],['Win rate',r.closed?(100*r.wins/r.closed).toFixed(1)+'%':'—'],['Drawdown',(100*r.dd).toFixed(2)+'%'],[cost,usd(r.fees)]].map(([k,v])=>'<td class="m" data-k="'+k+'">'+v+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>'
 }
 const entry=(name,a,now)=>({name,now,net:value(a)-10000,closed:a.closed,wins:a.wins,dd:a.dd,fees:a.fees})
-let a,key,market,version=0,busy=0,online=false
-function save(){
- try{localStorage.setItem(key,JSON.stringify(a));$('saved').textContent='Saved in this browser.'}
- catch{$('saved').textContent='This browser is blocking storage, so the account lasts until you close the page.'}
-}
-function render(){
- $('status').textContent=a.paused?'Paused':!online?'Waiting for prices':a.locked?'Stopped until the next UTC day by the risk limit':'Trading automatically'
- $('toggle').textContent=a.paused?'Resume':'Pause'
- $('stop').disabled=!a.qty
- $('balance').textContent=usd(value(a))
- $('stats').innerHTML=items([...metrics(a),['Cash',usd(a.cash)]])
- $('trigger').style.visibility=$('triggerLabel').style.visibility=a.qty||!plotted.length?'hidden':'visible'
- $('position').innerHTML=a.qty?facts([['Holding',a.qty.toFixed(6)+' '+market],['Bought at',usd(a.entry)],['Stop',usd(a.entry*.98)],['Target',usd(a.entry*1.04)]]):'<p>None. The account is in cash.</p>'
- $('log').innerHTML=a.history.length?'<table><thead><tr><th>Time</th><th>Action</th><th>Price</th><th>Result</th></tr></thead><tbody>'+a.history.map(h=>'<tr><td>'+date(h.time)+'</td><td>'+(h.side==='Buy'?'Bought':'Sold: '+(sold[h.side]||h.side))+'</td><td>'+usd(h.price)+'</td><td class="'+(h.side==='Buy'?'':tone(h.net))+'">'+(h.side==='Buy'?'':signed(h.net))+'</td></tr>').join('')+'</tbody></table>':'<p>No trades yet. The first appears when the price closes above its previous ten closes.</p>'
-}
-const sold={Trend:'trend ended',Stop:'stop loss',Target:'target reached',Manual:'closed by you','Daily limit':'daily limit',End:'end of test'}
+let market,source,version=0,busy=0
 function report(old,next,live){
  const delta=value(next)-value(old),now=m=>live?(m.qty?'Holding BTC':'In cash'):''
  return race([entry('v0.3 Baseline',old,now(old)),entry('v0.4 Filtered',next,now(next))])+'<p class="note">'+(Math.abs(delta)<.005?'Both finished level.':'v0.4 is '+usd(Math.abs(delta))+(delta>0?' ahead of':' behind')+' v0.3.')+(next.closed===0&&!next.qty?' It stayed in cash.':'')+'</p>'
@@ -66,15 +48,10 @@ function show(bars,venue){
  $('feed').textContent=names[market]+' in US dollars, from '+venue+' at '+clock(t)
  plotted=bars.slice(-60)
  const points=plotted.map(r=>r[1]),high=Math.max(...points),low=Math.min(...points),range=high-low||1
- const y=v=>230-220*(v-low)/range
- $('line').setAttribute('points',points.map((v,i)=>[800*i/59,y(v)].join(',')).join(' '))
+ $('line').setAttribute('points',points.map((v,i)=>[800*i/59,230-220*(v-low)/range].join(',')).join(' '))
  $('low').textContent='Hour low '+usd(low);$('high').textContent='Hour high '+usd(high)
  const change=p-points[0]
  $('move').innerHTML='<strong>'+signed(change)+' ('+(change>0?'+':'')+(100*change/points[0]).toFixed(2)+'%)</strong> over the last hour'
- // The next minute must close above this for v0.3 to buy.
- const trigger=Math.max(...points.slice(-10))
- $('trigger').setAttribute('y1',y(trigger));$('trigger').setAttribute('y2',y(trigger))
- $('triggerLabel').textContent='Buy signal above '+usd(trigger)
  const sample=bars.slice(-240)
  $('period').textContent=names[market]+' on '+venue+', '+sample.length+' minutes including warm-up, '+date(sample[0][0])+' to '+date(t)
  $('bt').innerHTML=report(...compare(sample))
@@ -91,41 +68,28 @@ async function poll(){
  if(busy===id)return
  busy=id
  try{
- const {bars,venue}=await candles(market,a.source)
+ const {bars,venue}=await candles(market,source)
  if(id!==version)return
- if(bars.at(-1)[0]<a.last)throw Error()
- online=true;a.source=venue;show(bars,venue)
- if(!a.paused)step(a,bars,bars.length-1)
- save()
- }catch{if(id===version){online=false;$('feed').textContent='Prices are unavailable or out of date. Trading is on hold while we retry.'}}
- finally{if(id===version){busy=0;render()}}
+ source=venue;show(bars,venue)
+ }catch{if(id===version)$('feed').textContent='Prices are unavailable or out of date. We are retrying.'}
+ finally{if(id===version)busy=0}
 }
 function select(pair){
  $('era').disabled=false;$('run90').disabled=false;$('results').textContent='';$('notice').textContent=''
- $('offset').disabled=false;$('long').disabled=false;$('daytest').textContent=$('daynote').textContent='';version++;market=pair;key='rq03-'+market;online=false
- try{a=JSON.parse(localStorage.getItem(key))||account()}catch{a=account()}
- for(const id of ['quote','move','triggerLabel','low','high','readout','period','bt','saved'])$(id).textContent=''
- plotted=[];$('trigger').style.visibility=$('cursor').style.visibility='hidden'
+ $('offset').disabled=false;$('long').disabled=false;$('daytest').textContent=$('daynote').textContent='';version++;market=pair;source=''
+ for(const id of ['quote','move','low','high','readout','period','bt'])$(id).textContent=''
+ plotted=[];$('cursor').style.visibility='hidden'
  for(const b of document.querySelectorAll('[data-pair]'))b.setAttribute('aria-pressed',b.dataset.pair===market)
- $('line').setAttribute('points','');$('feed').textContent='Connecting…';render();poll()
+ $('line').setAttribute('points','');$('feed').textContent='Connecting…';showSays();poll()
 }
 for(const b of document.querySelectorAll('[data-pair]'))b.onclick=()=>{if(b.dataset.pair!==market)select(b.dataset.pair)}
-$('toggle').onclick=()=>{a.paused=!a.paused;save();render();if(!a.paused)poll()}
-$('stop').onclick=()=>{a.paused=true;exitTrade(a,'Manual');save();render()}
 async function cloud(){
  try{
  const res=await fetch('https://raw.githubusercontent.com/kennyrodgers63-lgtm/radken-quant-demo/paper-state/state.json?refresh='+Math.floor(Date.now()/120000),{cache:'no-store'})
  if(!res.ok)throw Error()
- const s=await res.json();health5(s)
- $('trial').innerHTML=s.trial?report(s.trial.old,s.trial.candidate,true)+'<p class="note">Running since '+date(s.trial.start)+', '+gaps(s.trial.gaps)+'.</p>':'<p class="note">Waiting for the first paired run.</p>'
- $('remote').innerHTML=facts([['Balance',usd(value(s))],...metrics(s)])+'<p class="note">'+(Date.now()/1000-s.last>2700?'Delayed. ':'')+s.source+' prices to '+date(s.last)+', '+gaps(s.gaps||0)+'.</p>'
- }catch{
- checks=null;showChecks();$('checknote').textContent='Cloud results could not be loaded. We retry every two minutes.'
- for(const id of ['regimes','live9','live8','forward6','trial','remote','hourlyCloud'])$(id).textContent=''
- for(const id of ['reg9','clock8','now6'])$(id).textContent='Cloud results could not be loaded. We retry every two minutes.'
- $('health').textContent='Cloud results could not be loaded. Your practice account is not affected.'
- for(const id of ['trial','remote','hourlyCloud'])$(id).innerHTML='<p class="note">Cloud results could not be loaded.</p>'
- }
+ cloudState=await res.json()
+ }catch{cloudState=null}
+ showSlow();showSays();showChecks()
 }
 const table5=(title,list,live)=>'<h3>'+title+'</h3>'+race(list.map((s,i)=>entry(['v0.3 Baseline','v0.4 Filtered','v0.5 Trend breakout'][i],s,live?(s.qty?'Holding BTC':'In cash'):'')))
 function signal5(a){
@@ -201,25 +165,54 @@ $('test6').onclick=async()=>{
  }catch{$('msg6').textContent='Some hourly prices are missing, so no result is shown. Try again later.'}
  finally{$('test6').disabled=$('range6').disabled=false}
 }
-function cloud6(s){
- const n=s.nine,late=(t,limit)=>Date.now()/1000-t>limit?'Delayed. ':''
- $('regimes').innerHTML=n?.regimes?n.regimes.split(' · ').map(r=>{const [sym,tag]=r.split(' ');return '<span>'+names[sym]+' <b>'+trends[tag]+'</b></span>'}).join(''):''
- $('reg9').textContent=n?late(n.last,5400)+'Running since '+date(n.start)+'. Prices to '+date(n.last)+', '+gaps(n.gaps)+'.':'Waiting for the first update.'
- $('live9').innerHTML=n?table6(n,9,true):''
- const x=s.eight
- $('clock8').textContent=x&&!x.last?'Started '+date(x.start)+'. The first four-hour update has not arrived yet.':x?late(x.last,16200)+'Running since '+date(x.start)+'. Prices to '+date(x.last)+', '+gaps(x.gaps)+'. Updates every four hours.':'Waiting for the first four-hour update.'
- $('live8').innerHTML=x?table6(x,true,true):''
- const a=s.seven
- $('now6').textContent=a?late(a.last,5400)+'Running since '+date(a.start)+'. Prices to '+date(a.last)+', '+gaps(a.gaps)+'.':'Waiting for the first three-market update.'
- $('forward6').innerHTML=a?table6(a,false,true):''
+// ---- Slow rules ----
+let cloudState
+const missing='Cloud results could not be loaded. We retry every two minutes.'
+const day=t=>new Date(t*1000).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})
+const monday=t=>{t+=86400;while(!monday12(t))t+=86400;return t}
+const holdings=m=>{const h=m.sleeves.map((a,j)=>a.qty?names[assets6[j]]:'').filter(Boolean);return h.length?'Holding '+h.join(', '):'In cash'}
+function slowTable(s){
+ const total=(m,f)=>m.sleeves.reduce((n,a)=>n+f(a),0)
+ return race([...s.models.map((m,k)=>({name:names12[k],now:holdings(m),net:total(m,value)-10000,closed:total(m,a=>a.closed),wins:total(m,a=>a.wins),dd:m.dd,fees:total(m,a=>a.fees)})),{...entry('Cash',account()),now:'Never trades'}],'Costs')
 }
-
-function health5(s){cloud6(s);checks=s.ten||null;showChecks()
- const now=Date.now()/1000,age=Math.floor((now-s.last)/60)
- $('health').textContent=(age>30?'Delayed: minute':'Minute')+' prices are '+(age<120?age+' minutes':Math.floor(age/60)+' hours')+' old.'+(s.failures?.length?' Unavailable in the last run: '+s.failures.join(', ').toLowerCase()+'.':'')
- const h=s.hour
- $('hourlyCloud').innerHTML=h?table5('Bitcoin, hourly',h.accounts,true)+'<p class="note">'+(now-h.last>5400?'Delayed. ':'')+'Running since '+date(h.start)+'. Prices to '+date(h.last)+', '+gaps(h.gaps)+'. Latest v0.5 reading: '+signal5(h.accounts[2])+'.</p>':'<p class="note">Waiting for the first hourly update.</p>'
+function slowTrades(s){
+ const list=s.models.flatMap((m,k)=>m.sleeves.flatMap((a,j)=>a.ledger.map(r=>({...r,rule:names12[k],coin:names[assets6[j]]})))).sort((x,y)=>y.end-x.end)
+ return list.length?'<div class="scroll tall" tabindex="0" role="region" aria-label="Closed trades"><table><thead><tr>'+['Rule','Coin','Bought','Sold','Buy price','Sell price','Result'].map(k=>'<th>'+k+'</th>').join('')+'</tr></thead><tbody>'+list.map(r=>'<tr>'+[r.rule,r.coin,day(r.start),day(r.end),usd(r.buy),usd(r.sell)].map(v=>'<td>'+v+'</td>').join('')+'<td class="'+tone(r.net)+'">'+signed(r.net)+'</td></tr>').join('')+'</tbody></table></div>':'<p class="note">No closed trades yet. These rules trade rarely, so the first may take weeks.</p>'
 }
+function showSlow(){
+ const s=cloudState?.slow
+ $('slow').innerHTML=s?slowTable(s):'';$('slowtrades').innerHTML=s?slowTrades(s):''
+ $('slownote').textContent=cloudState===null?missing:!s?'Waiting for the first update.':(Date.now()/1000-s.seen>100000?'Delayed. ':'')+(s.last?'Running since '+date(s.start)+'. Prices to '+date(s.last)+', '+gaps(s.gaps)+'.':'The test starts at the next daily close, '+date(s.start)+'.')+' The weekly rules next decide '+date(monday(s.seen))+'.'
+ const c=cloudState?.checked
+ $('health').textContent=cloudState===null?missing:c?'Last updated '+date(c)+'.'+(cloudState.failures?.length?' Not updated in that run: '+cloudState.failures.join(', ').toLowerCase()+'.':''):'Waiting for the first update.'
+ checks=cloudState?.ten||null
+}
+// The Market page: each rule's view of the chosen coin, and the number behind it.
+function showSays(){
+ const s=cloudState?.slow,j=assets6.indexOf(market),x=s?.views?.[j]
+ $('saytitle').textContent='What the rules say about '+names[market]
+ if(!x){$('says').textContent='';$('saynote').textContent=cloudState===null?missing:'Waiting for the rules.';return}
+ const gap=x.p/x.avg-1,plain=n=>(100*Math.abs(n)).toFixed(1)+'%',held=s.models[3].sleeves[j].qty>0
+ const trend='The price is '+plain(gap)+(gap<0?' below':' above')+' its 20-week average of '+usd(x.avg)+'.'
+ const why=[trend,trend+(gap>0?' Recent swings allow '+Math.round(100*Math.min(1,.5/x.vol))+'% of a full position.':''),'It is '+(x.month<0?'down ':'up ')+plain(x.month)+' over four weeks.',held?'It sells on a daily close below '+usd(x.low)+'.':'It buys on a daily close above '+usd(x.high)+'.']
+ const agrees=[gap>0,gap>0,x.month>0,held]
+ $('says').innerHTML='<ul class="says">'+why.map((w,k)=>'<li><b>'+names12[k]+'</b><strong class="'+(agrees[k]?'in':'out')+'">'+(agrees[k]?'Hold':'Stay in cash')+'</strong><span>'+w+'</span></li>').join('')+'</ul>'
+ $('saynote').textContent='Based on the daily close at '+date(s.seen)+'. The first three act once a week, next on '+date(monday(s.seen))+'. This is a paper test, not advice.'
+}
+$('since').onchange=()=>{$('slowresult').textContent=$('slowmsg').textContent=''}
+$('runslow').onclick=async()=>{
+ const start=Date.UTC(+$('since').value,0,1)/1000,end=Math.floor((Date.now()/1000-120)/86400)*86400,n=(end-start)/86400+141
+ $('runslow').disabled=$('since').disabled=true;$('slowresult').textContent=''
+ try{
+ const series=[]
+ for(const sym of assets6)series.push(await days(sym,n,end,k=>{$('slowmsg').textContent='Loading '+names[sym]+', '+k+' of '+n+' days'}))
+ const s=advance12(start12(start),series)
+ $('slowresult').innerHTML=slowTable(s)+'<h3>Closed trades, latest first</h3>'+slowTrades(s)
+ $('slowmsg').textContent=day(start)+' to '+day(end)+', after fees and slippage.'
+ }catch{$('slowmsg').textContent='Some daily prices are missing, so no result is shown. Try again later.'}
+ finally{$('runslow').disabled=$('since').disabled=false}
+}
+$('retired').innerHTML=[['v0.3 minute breakout','30 days, by the minute',118,-454.02],['v0.4 filtered minute breakout','30 days, by the minute',34,-166.81],['v0.5 Three markets','450 days, hourly',292,-407.74],['v0.6 Best market','450 days, hourly',123,-585.06],['v0.7 Breakout','450 days, hourly',105,-215.18],['v0.7 Pullback','450 days, hourly',148,-229.44],['v0.8 1 hour, trailing stop','450 days, hourly',139,-172.6],['v0.8 4 hour, fixed target','450 days, hourly',45,-128.36],['v0.8 4 hour, trailing stop','450 days, hourly',45,-130.07],['v0.9 Mean reversion','450 days, hourly',216,-646.06],['v0.9 Dynamic','450 days, hourly',193,-709.42]].map(([n,p,t,v])=>'<tr><td>'+n+'</td><td class="loss">'+signed(v)+'</td><td>'+t+'</td><td>'+p+'</td></tr>').join('')
 
 // Outcome check: what it decided at each signal, next to what happened afterwards.
 let checks=null,checkView=0
@@ -228,13 +221,13 @@ const reasons={'Expected loss':'similar trades lost money on average','Too close
 function showChecks(){
  for(const b of document.querySelectorAll('[data-check]'))b.setAttribute('aria-pressed',+b.dataset.check===checkView)
  $('checksum').textContent=$('checklist').textContent=''
- if(!checks){$('checknote').textContent='Waiting for the first outcome check.';return}
+ if(!checks){$('checknote').textContent=cloudState===null?missing:'Waiting for the first outcome check.';return}
  const list=checks.strategies[checkView],skipped=list.filter(s=>!s.ok),ended=skipped.filter(s=>s.net!==undefined),won=ended.filter(s=>s.net>0).length
  const mean=ended.reduce((n,s)=>n+s.net,0)/ended.length,count=(n,word)=>n+' '+word+(n===1?'':'s')
  $('checksum').textContent=!list.length?'No buy signals in the last 30 days.':count(list.length,'buy signal')+' in the last 30 days. The check would have bought '+(list.length-skipped.length||'none')+' and skipped '+(skipped.length||'none')+'.'+(ended.length?' The skipped ones that have finished '+(Math.abs(mean)<.00005?'broke even':(mean<0?'lost ':'made ')+pct(Math.abs(mean)).slice(1))+' on average, and '+won+' of '+ended.length+' would have won.':'')
  if(list.length)$('checklist').innerHTML='<div class="scroll tall checks" tabindex="0" role="region" aria-label="Buy signals and decisions"><table><thead><tr><th>Buy signal</th><th>Trend</th><th>Similar trades</th><th>Expected result</th><th>Decision</th><th>What happened</th></tr></thead><tbody>'+list.map(s=>
  '<tr><td><b>'+names[s.symbol]+'</b> <small>'+date(s.t)+'</small></td><td data-k="Trend">'+trends[s.regime]+'</td><td data-k="Similar trades">'+s.n+(s.win===undefined?'':', '+(100*s.win).toFixed(0)+'% won')+'</td><td data-k="Expected result" class="'+(s.avg===undefined?'':tone(s.avg*100))+'">'+(s.avg===undefined?'—':pct(s.avg)+' <small>± '+(100*s.margin).toFixed(2)+'</small>')+'</td><td data-k="Decision"><b>'+(s.ok?'Buy':'Skip')+'</b>, '+reasons[s.why]+'</td><td data-k="What happened" class="'+(s.net===undefined?'':tone(s.net*100))+'">'+(s.net===undefined?'Not finished':pct(s.net))+'</td></tr>').join('')+'</tbody></table></div>'
- $('checknote').textContent=(Date.now()/1000-checks.last>7200?'Delayed. ':'')+'Checked against prices to '+date(checks.last)+'. Results are percentages of the amount traded, after costs. The accounts above do not follow this check yet.'
+ $('checknote').textContent=(Date.now()/1000-checks.last>7200?'Delayed. ':'')+'Checked against prices to '+date(checks.last)+'. Results are percentages of the amount traded, after costs.'
 }
 for(const b of document.querySelectorAll('[data-check]'))b.onclick=()=>{checkView=+b.dataset.check;showChecks()}
 showChecks()

@@ -107,3 +107,18 @@ assert(shown.strategies[0].length>0&&shown.strategies[0].every(s=>s.ok&&s.net>0)
 assert(refused.strategies[0].length>0&&refused.strategies[0].every(s=>!s.ok))
 assert.deepEqual(shown,JSON.parse(JSON.stringify(shown)))
 console.log('Outcome panel passed')
+
+const {start12,advance12,want12,view12}=require('./engine.js')
+const curve=(f,s)=>Array.from({length:900},(_,i)=>[(20000+i)*86400,100+40*Math.sin(i/f+s)+i*.05+3*Math.sin(i*1.7+s)])
+const slowset=[curve(40,0),curve(55,1),curve(33,2)],go=slowset[0][200][0]
+const once=advance12(start12(go),slowset)
+// Late or uneven cloud runs must give exactly the same accounts as daily ones.
+let bits=start12(go);for(const n of [150,201,202,260,390,391,520,650,780,900])bits=advance12(bits,slowset.map(r=>r.slice(Math.max(0,n-280),n)))
+assert(JSON.stringify(bits)===JSON.stringify(once),"catch-up differs");assert.equal(once.gaps,0)
+assert(once.models.slice(0,4).every(m=>m.sleeves.some(a=>a.closed>1)))
+for(const m of once.models)for(const a of m.sleeves)assert(a.cash>=-1e-9&&a.qty>=0&&Math.abs(a.ledger.reduce((v,r)=>v+r.net,0)-(a.qty?a.began:value(a))+10000/3)<1e-6)
+// Changing tomorrow's price must not change today's decision.
+const altered=slowset.map(r=>r.map((x,i)=>i>500?[x[0],x[1]*3]:x)),upto=r=>r.map(x=>x.slice(0,501))
+assert.deepEqual(advance12(start12(go),upto(altered)),advance12(start12(go),upto(slowset)))
+assert.deepEqual(advance12(start12(go+1e9),slowset).models.map(m=>m.sleeves[0].cash),Array(5).fill(10000/3))
+console.log('Slow rules catch up exactly, balance their books and ignore the future')

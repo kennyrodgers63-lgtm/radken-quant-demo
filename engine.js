@@ -39,9 +39,9 @@ function step(a,bars,i,filtered=false){
  if(filtered && a.loss>=1)a.locked=true
  measure(a)
 }
-function validate(raw,now){
+function validate(raw,now,limit=75){
  const rows=raw.map(r=>[Number(r[0])+60,Number(r[4])]).filter(r=>r[0]<=now).sort((a,b)=>a[0]-b[0])
- if(rows.length<60||now-rows.at(-1)[0]>75||rows.some(([t,p],i)=>!Number.isFinite(p)||p<=0||!Number.isInteger(t)||t%60||i&&t-rows[i-1][0]!==60))throw Error('Missing or stale minutes')
+ if(rows.length<60||now-rows.at(-1)[0]>limit||rows.some(([t,p],i)=>!Number.isFinite(p)||p<=0||!Number.isInteger(t)||t%60||i&&t-rows[i-1][0]!==60))throw Error('Missing or stale minutes')
  return rows
 }
 async function candles(symbol,source){
@@ -51,7 +51,8 @@ async function candles(symbol,source){
  const res=await fetch(url,{cache:'no-store',signal:AbortSignal.timeout(10000)})
  if(!res.ok)continue
  const data=await res.json()
- const bars=validate(venue==='Coinbase'?data:Object.values(data.result).find(Array.isArray),Date.now()/1000)
+ // For display only, so a feed running a few minutes late is still useful.
+ const bars=validate(venue==='Coinbase'?data:Object.values(data.result).find(Array.isArray),Date.now()/1000,300)
  return {bars,venue}
  }catch{}
  }
@@ -402,3 +403,84 @@ function panel10(series){
  })}
 }
 if(typeof module!=='undefined')Object.assign(module.exports,{panel10,hours10,setups10,expect10,replay10,bands9})
+
+// v1.2 slow rules. Each coin is a separate third of the account. Decisions use daily closes only.
+const week12=604800,monday12=t=>t%week12===345600
+const names12=['20-week trend','20-week trend, sized by risk','4-week momentum','55-day breakout','Buy and hold']
+function view12(rows,i){
+ const c=rows.slice(i-140,i+1).map(r=>r[1]),p=c[140],mean=xs=>xs.reduce((a,b)=>a+b,0)/xs.length
+ const moves=c.slice(-30).map((v,k)=>v/c[110+k]-1),m=mean(moves)
+ return {p,avg:mean(c.slice(-140)),month:p/c[112]-1,high:Math.max(...c.slice(-56,-1)),low:Math.min(...c.slice(-21,-1)),vol:Math.sqrt(mean(moves.map(x=>(x-m)**2))*365)}
+}
+// How much of its third each rule wants in the coin, from 0 to 1. null means leave it alone today.
+function want12(k,x,held,t,first){
+ if(k===4)return first?1:null
+ if(k===3)return held?(x.p<x.low?0:null):(x.p>x.high?1:null)
+ if(!first&&!monday12(t))return null
+ if(k===2)return x.month>0?1:0
+ return x.p>x.avg?(k===1?Math.min(1,.5/x.vol):1):0
+}
+function set12(a,w,t){
+ const v=value(a),now=a.qty*a.price/v
+ // Small size changes are not worth the fees.
+ if(w===0&&!a.qty||a.qty&&w>0&&(Math.abs(w-now)<.1||w===1&&now>.99))return
+ const change=w*v-a.qty*a.price
+ if(change>0){
+ const spend=Math.min(change,a.cash),qty=spend*.999/(a.price*1.0005)
+ if(!a.qty){a.opened=t;a.entry=a.price;a.began=v}
+ a.cash-=spend;a.qty+=qty;a.fees+=spend-qty*a.price
+ }else{
+ const gross=w===0?a.qty*a.price:-change,net=gross*.9995*.999
+ a.cash+=net;a.fees+=gross-net
+ if(w===0){
+ a.qty=0;a.closed++;if(a.cash>a.began)a.wins++
+ a.ledger.unshift({start:a.opened,end:t,buy:a.entry,sell:a.price,net:a.cash-a.began});a.ledger.length=Math.min(a.ledger.length,100)
+ }else a.qty-=gross/a.price
+ }
+}
+function start12(start){
+ return {start,last:0,gaps:0,models:names12.map(()=>({peak:10000,dd:0,sleeves:assets6.map(()=>({...account(),cash:10000/3,ledger:[]}))}))}
+}
+function advance12(s,series){
+ const n=series[0].length
+ if(series.some(r=>r.length!==n||r[n-1][0]!==series[0][n-1][0]))throw Error('Alignment')
+ for(let i=140;i<n;i++){
+ const t=series[0][i][0]
+ if(t<s.start||t<=s.last)continue
+ const first=!s.last
+ if(!first&&t-s.last!==86400)s.gaps++
+ const views=series.map(r=>view12(r,i))
+ s.models.forEach((m,k)=>{
+ m.sleeves.forEach((a,j)=>{
+ a.price=views[j].p;a.last=t
+ const w=want12(k,views[j],a.qty>0,t,first)
+ if(w!==null)set12(a,w,t)
+ })
+ const v=m.sleeves.reduce((x,a)=>x+value(a),0)
+ m.peak=Math.max(m.peak,v);m.dd=Math.max(m.dd,1-v/m.peak)
+ })
+ s.last=t
+ }
+ s.seen=series[0][n-1][0];s.views=series.map(r=>view12(r,n-1))
+ return s
+}
+// Completed UTC days, oldest first, with none missing.
+async function days(symbol,n,end,progress=()=>{}){
+ const found=new Map()
+ for(let k=0;k<n;k+=280){
+ progress(k,n)
+ const a=end-(n-k)*86400,b=Math.min(end,a+280*86400)
+ for(let q=0;q<3;q++){
+ try{
+ const res=await fetch('https://api.exchange.coinbase.com/products/'+symbol+'-USD/candles?granularity=86400&start='+new Date(a*1000).toISOString()+'&end='+new Date(b*1000).toISOString(),{signal:AbortSignal.timeout(9000)})
+ if(!res.ok)throw Error('Coinbase '+res.status)
+ for(const r of await res.json()){const t=r[0]+86400;if(t>end-n*86400&&t<=end)found.set(t,[t,r[4]])}
+ break
+ }catch(e){if(q===2)throw e;await new Promise(r=>setTimeout(r,1200*(q+1)))}
+ }
+ }
+ const rows=[...found.values()].sort((a,b)=>a[0]-b[0])
+ if(rows.length!==n||rows.some(([t,p],i)=>t!==end-(n-1-i)*86400||!(p>0)))throw Error('Incomplete daily history')
+ return rows
+}
+if(typeof module!=='undefined')Object.assign(module.exports,{start12,advance12,days,view12,want12,names12})
